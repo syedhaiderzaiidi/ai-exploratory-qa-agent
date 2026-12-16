@@ -1,0 +1,38 @@
+node_modules/
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+.playwright-mcp/
+.claude/
+*.log
+
+# Build output
+dist/
+
+# Local run data: reports, screenshots, usage ledger (may contain page data)
+data/
+data-*/
+benchmarks/raw-local/
+
+# Browser state and auth artifacts
+*.har
+storageState*.json
+playwright/.auth/
+
+# Temporary files
+*.tmp
+.vite/
+coverage/
+
+# Private career drafts and local-only notes (never public)
+private/
+
+# Local benchmark harness and third-party benchmark material (never committed)
+/bench-target/
+/bench-env.sh
+/bench-ready.ts
+/bench-run.sh
+/.bench-dir
+/results-*/

@@ -1,0 +1,24 @@
+{
+  "startedAt": "2026-12-13T20:12:27.165Z",
+  "provider": "anthropic",
+  "providerLabel": "Anthropic Claude (live)",
+  "repeats": 3,
+  "maxSteps": 120,
+  "quick": false,
+  "versions": {
+    "app": "0.1.0",
+    "node": "v26.15.0",
+    "playwright": "1.66.0",
+    "commit": "cc30794",
+    "platform": "win32"
+  },
+  "status": "blocked",
+  "reasons": [
+    "Live mode is not enabled on the server (LIVE_MODE_ENABLED=1).",
+    "No server-side ANTHROPIC_API_KEY is configured.",
+    "Available provider funds are not verified (LIVE_VERIFIED_FUNDS_USD).",
+    "The aggregate live-spend allowance is exhausted.",
+    "--budget 1 exceeds remaining aggregate allowance 0.00."
+  ],
+  "results": []
+}

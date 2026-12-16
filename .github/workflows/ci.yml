@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "v2/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, type-check, tests, build, e2e, quick benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # CI never uses paid inference: live mode stays off and no API key is provided.
+      LIVE_MODE_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run test:integration
+      - run: npm run test:api
+      - run: npm run build
+      - run: npm run test:e2e
+      - name: Quick benchmark (deterministic harness, no AI)
+        run: npm run bench -- --quick --repeats 1 --out test-results/bench --data test-results/bench-data
+      - name: Secret and identifier scan
+        run: npm run scan:secrets
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

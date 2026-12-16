@@ -1,0 +1,137 @@
+{
+  "startedAt": "2026-12-13T22:55:43.406Z",
+  "provider": "anthropic",
+  "providerLabel": "Anthropic Claude (live)",
+  "repeats": 1,
+  "maxSteps": 120,
+  "quick": true,
+  "versions": {
+    "app": "0.1.0",
+    "node": "v26.15.0",
+    "playwright": "1.66.0",
+    "commit": "c421177",
+    "platform": "win32"
+  },
+  "finishedAt": "2026-12-13T23:08:08.313Z",
+  "status": "completed",
+  "overall": {
+    "runs": 2,
+    "truePositives": 6,
+    "falseNegatives": 1,
+    "falsePositives": 0,
+    "precision": 1,
+    "recall": 0.8571428571428571,
+    "cleanRunFalsePositives": 0,
+    "configsConsistent": 2,
+    "configs": 2,
+    "totalCostUsd": 4.165668,
+    "costIsMock": false
+  },
+  "rows": [
+    {
+      "config": "clean",
+      "seededDefects": 0,
+      "runs": 1,
+      "truePositives": 0,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": null,
+      "recall": null,
+      "reproductionRate": null,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 316811,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 1.778156,
+      "inputTokens": 294334,
+      "outputTokens": 30041
+    },
+    {
+      "config": "combined",
+      "seededDefects": 7,
+      "runs": 1,
+      "truePositives": 6,
+      "falseNegatives": 1,
+      "falsePositives": 0,
+      "suspectedUnmatched": 1,
+      "precision": 1,
+      "recall": 0.8571428571428571,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 428022,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 2.387512,
+      "inputTokens": 394578,
+      "outputTokens": 40460
+    }
+  ],
+  "runs": [
+    {
+      "config": "clean",
+      "repeat": 1,
+      "runId": "7c49b0ea-c7b1-4377-833e-314960c939ea",
+      "score": {
+        "activeDefects": [],
+        "truePositives": [],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": null,
+        "recall": null,
+        "reproductionRate": null,
+        "coveragePct": 100,
+        "durationMs": 316811,
+        "inputTokens": 294334,
+        "outputTokens": 30041,
+        "actualCostUsd": 1.778156,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "combined",
+      "repeat": 1,
+      "runId": "4aa4d163-4d83-41f8-899f-eca296f62390",
+      "score": {
+        "activeDefects": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "checkout-postal-optional",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "truePositives": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "falseNegatives": [
+          "checkout-postal-optional"
+        ],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 1,
+        "precision": 1,
+        "recall": 0.8571428571428571,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 428022,
+        "inputTokens": 394578,
+        "outputTokens": 40460,
+        "actualCostUsd": 2.387512,
+        "status": "completed"
+      }
+    }
+  ]
+}

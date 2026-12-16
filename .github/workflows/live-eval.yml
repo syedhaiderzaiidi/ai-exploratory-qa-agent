@@ -1,0 +1,63 @@
+name: Live AI evaluation (manual, paid)
+
+# Runs the benchmark with the real Anthropic provider. Manual only, never on push.
+# Requires the protected "live-eval" environment (configure required reviewers),
+# the ANTHROPIC_API_KEY environment secret, and the LIVE_VERIFIED_FUNDS_USD
+# environment variable set to funds you have confirmed in the Anthropic Console.
+# The run is refused (exit 2, nothing spent) unless every live gate passes.
+# Note: the usage ledger starts empty on each CI run, so the aggregate cap applies
+# per workflow run here; keep budget_usd small and track spend in the Console.
+
+on:
+  workflow_dispatch:
+    inputs:
+      budget_usd:
+        description: Maximum spend for this workflow run in USD (also used as the lifetime ceiling; 0 blocks live mode)
+        required: true
+        default: '0'
+      repeats:
+        description: Repeats per configuration
+        required: true
+        default: '1'
+      quick:
+        description: Only the clean and combined configurations
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  live-eval:
+    runs-on: ubuntu-latest
+    environment: live-eval
+    timeout-minutes: 60
+    env:
+      LIVE_MODE_ENABLED: '1'
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LIVE_VERIFIED_FUNDS_USD: ${{ vars.LIVE_VERIFIED_FUNDS_USD }}
+      LIVE_AGGREGATE_CAP_USD: ${{ inputs.budget_usd }}
+      BUDGET_USD: ${{ inputs.budget_usd }}
+      REPEATS: ${{ inputs.repeats }}
+      QUICK: ${{ inputs.quick }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Live benchmark
+        shell: bash
+        run: |
+          args=(--provider anthropic --budget "$BUDGET_USD" --repeats "$REPEATS" --out test-results/live-bench --data test-results/live-bench-data)
+          if [ "$QUICK" = "true" ]; then args+=(--quick); fi
+          npm run bench -- "${args[@]}"
+      - name: Upload live results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-eval-results
+          path: test-results/live-bench/
+          retention-days: 30

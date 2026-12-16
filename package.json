@@ -1,0 +1,55 @@
+{
+  "name": "ai-exploratory-qa-agent",
+  "version": "2.1.0",
+  "description": "AI-assisted exploratory testing agent with a restricted Playwright executor, deterministic oracles, evidence-backed bug reports and a reproducible benchmark.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "demo-store": "node src/demo-store/server.ts",
+    "server": "node src/server/main.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build": "vite build --config web/vite.config.ts",
+    "start": "node scripts/start.ts",
+    "lint": "oxlint src web/src tests bench scripts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "test:unit": "vitest run --config vitest.config.ts --project unit",
+    "test:integration": "vitest run --config vitest.config.ts --project integration",
+    "test:api": "vitest run --config vitest.config.ts --project api",
+    "test:e2e": "playwright test --config playwright.config.ts",
+    "test:smoke:external": "playwright test --config playwright.smoke.config.ts",
+    "bench": "node bench/run-benchmark.ts",
+    "agent": "node scripts/run-agent.ts",
+    "hybrid": "node scripts/hybrid.ts",
+    "compare:modes": "node scripts/compare-modes.ts",
+    "test:regression": "playwright test --config playwright.regression.config.ts",
+    "scan:secrets": "node scripts/scan-secrets.ts",
+    "mcp:walkthrough": "node scripts/mcp-walkthrough.ts",
+    "screenshots": "node scripts/capture-screenshots.ts",
+    "live:check": "node scripts/live-check.ts",
+    "regression": "node scripts/regression.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@playwright/test": "^1.66.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/mcp": "^0.0.87",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

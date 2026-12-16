@@ -1,0 +1,69 @@
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { RunReportSchema, type RunReport } from '../shared/schemas.ts';
+
+/** Local JSON persistence: data/runs/<id>/report.json plus screenshots. */
+export class RunStore {
+  readonly root: string;
+  constructor(root: string) {
+    this.root = root;
+  }
+
+  runDir(id: string): string {
+    if (!/^[a-z0-9-]{8,64}$/i.test(id)) throw new Error('Invalid run id');
+    return path.join(this.root, 'runs', id);
+  }
+
+  artifactsDir(id: string): string {
+    return path.join(this.runDir(id), 'screenshots');
+  }
+
+  async save(report: RunReport): Promise<void> {
+    const dir = this.runDir(report.id);
+    await mkdir(dir, { recursive: true });
+    const tmp = path.join(dir, `report.json.${process.pid}.tmp`);
+    await writeFile(tmp, JSON.stringify(report, null, 2), 'utf8');
+    await rename(tmp, path.join(dir, 'report.json'));
+  }
+
+  async load(id: string): Promise<RunReport | null> {
+    try {
+      const raw = await readFile(path.join(this.runDir(id), 'report.json'), 'utf8');
+      const parsed = RunReportSchema.safeParse(JSON.parse(raw));
+      return parsed.success ? parsed.data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async list(): Promise<RunReport[]> {
+    let ids: string[] = [];
+    try {
+      ids = await readdir(path.join(this.root, 'runs'));
+    } catch {
+      return [];
+    }
+    const reports = await Promise.all(ids.map((id) => this.load(id).catch(() => null)));
+    return reports.filter((r): r is RunReport => !!r).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  }
+
+  /** On startup, runs left "running" by a previous process are marked interrupted. */
+  async markInterrupted(): Promise<number> {
+    let n = 0;
+    for (const r of await this.list()) {
+      if (r.status === 'running' || r.status === 'queued') {
+        r.status = 'interrupted';
+        r.error = 'The server stopped while this run was in progress.';
+        r.summary.stopReason = 'Interrupted by server restart';
+        await this.save(r);
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  screenshotPath(id: string, file: string): string {
+    if (!/^[\w-]+\.png$/.test(file)) throw new Error('Invalid screenshot name');
+    return path.join(this.artifactsDir(id), file);
+  }
+}

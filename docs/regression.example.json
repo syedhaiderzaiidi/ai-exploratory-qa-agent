@@ -1,0 +1,14 @@
+{
+  "targetUrl": "https://app.example.com/",
+  "resourceOrigins": ["https://api.example.com"],
+  "readOnly": true,
+  "allowRequests": [{ "method": "POST", "url": "https://api.example.com/graphql", "graphqlQueriesOnly": true }],
+  "allowWrites": [],
+  "allowActions": [],
+  "ignoreRequests": [],
+  "privacy": { "maskEmails": true, "maskPhones": true, "maskAmounts": true, "terms": [], "columns": [] },
+  "model": "claude-sonnet-5-5",
+  "budgetUsd": 15,
+  "maxCostPerCaseUsd": 0.75,
+  "maxStepsPerCase": 25
+}

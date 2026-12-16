@@ -1,0 +1,949 @@
+{
+  "startedAt": "2026-12-13T20:10:01.196Z",
+  "provider": "deterministic",
+  "providerLabel": "Deterministic harness (no AI)",
+  "repeats": 3,
+  "maxSteps": 120,
+  "quick": false,
+  "versions": {
+    "app": "0.1.0",
+    "node": "v26.15.0",
+    "playwright": "1.66.0",
+    "commit": "cc30794",
+    "platform": "win32"
+  },
+  "finishedAt": "2026-12-13T20:12:25.600Z",
+  "status": "completed",
+  "overall": {
+    "runs": 27,
+    "truePositives": 42,
+    "falseNegatives": 0,
+    "falsePositives": 0,
+    "precision": 1,
+    "recall": 1,
+    "cleanRunFalsePositives": 0,
+    "configsConsistent": 9,
+    "configs": 9,
+    "totalCostUsd": 0,
+    "costIsMock": true
+  },
+  "rows": [
+    {
+      "config": "clean",
+      "seededDefects": 0,
+      "runs": 3,
+      "truePositives": 0,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": null,
+      "recall": null,
+      "reproductionRate": null,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 2659,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "only:cart-total-drops-line",
+      "seededDefects": 1,
+      "runs": 3,
+      "truePositives": 3,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 5335,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "only:bulk-quantity-subtotal",
+      "seededDefects": 1,
+      "runs": 3,
+      "truePositives": 3,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 5281,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "only:search-case-sensitive",
+      "seededDefects": 1,
+      "runs": 3,
+      "truePositives": 3,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 5265,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "only:checkout-accepts-invalid-email",
+      "seededDefects": 1,
+      "runs": 3,
+      "truePositives": 3,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 5928,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "only:checkout-postal-optional",
+      "seededDefects": 1,
+      "runs": 3,
+      "truePositives": 3,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 5923,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "only:quantity-bounds-unchecked",
+      "seededDefects": 1,
+      "runs": 3,
+      "truePositives": 3,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 5284,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "only:cart-script-error",
+      "seededDefects": 1,
+      "runs": 3,
+      "truePositives": 3,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 5244,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    },
+    {
+      "config": "combined",
+      "seededDefects": 7,
+      "runs": 3,
+      "truePositives": 21,
+      "falseNegatives": 0,
+      "falsePositives": 0,
+      "suspectedUnmatched": 0,
+      "precision": 1,
+      "recall": 1,
+      "reproductionRate": 1,
+      "medianCoveragePct": 100,
+      "medianDurationMs": 7135,
+      "consistentAcrossRepeats": true,
+      "statuses": [
+        "completed"
+      ],
+      "costUsd": 0,
+      "inputTokens": 0,
+      "outputTokens": 0
+    }
+  ],
+  "runs": [
+    {
+      "config": "clean",
+      "repeat": 1,
+      "runId": "14782f4c-2735-4051-8e00-150b3e60a3e7",
+      "score": {
+        "activeDefects": [],
+        "truePositives": [],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": null,
+        "recall": null,
+        "reproductionRate": null,
+        "coveragePct": 100,
+        "durationMs": 2723,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "clean",
+      "repeat": 2,
+      "runId": "802fb077-d8c5-4746-a590-aa03fc561b9d",
+      "score": {
+        "activeDefects": [],
+        "truePositives": [],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": null,
+        "recall": null,
+        "reproductionRate": null,
+        "coveragePct": 100,
+        "durationMs": 2645,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "clean",
+      "repeat": 3,
+      "runId": "1d5e2265-14b3-4f09-9d8d-865d49a9015e",
+      "score": {
+        "activeDefects": [],
+        "truePositives": [],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": null,
+        "recall": null,
+        "reproductionRate": null,
+        "coveragePct": 100,
+        "durationMs": 2659,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:cart-total-drops-line",
+      "repeat": 1,
+      "runId": "0f317082-f0d5-4dca-8080-0768034e3447",
+      "score": {
+        "activeDefects": [
+          "cart-total-drops-line"
+        ],
+        "truePositives": [
+          "cart-total-drops-line"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5335,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:cart-total-drops-line",
+      "repeat": 2,
+      "runId": "be29369c-b9d1-4bf5-9345-938832053db0",
+      "score": {
+        "activeDefects": [
+          "cart-total-drops-line"
+        ],
+        "truePositives": [
+          "cart-total-drops-line"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5348,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:cart-total-drops-line",
+      "repeat": 3,
+      "runId": "112fd988-4c21-4384-8b47-aa45f7bda325",
+      "score": {
+        "activeDefects": [
+          "cart-total-drops-line"
+        ],
+        "truePositives": [
+          "cart-total-drops-line"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5308,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:bulk-quantity-subtotal",
+      "repeat": 1,
+      "runId": "db356390-ef15-42ce-b5e3-7e6148bda962",
+      "score": {
+        "activeDefects": [
+          "bulk-quantity-subtotal"
+        ],
+        "truePositives": [
+          "bulk-quantity-subtotal"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5281,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:bulk-quantity-subtotal",
+      "repeat": 2,
+      "runId": "c09318c5-9045-45dd-a573-970bd3a451bb",
+      "score": {
+        "activeDefects": [
+          "bulk-quantity-subtotal"
+        ],
+        "truePositives": [
+          "bulk-quantity-subtotal"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5246,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:bulk-quantity-subtotal",
+      "repeat": 3,
+      "runId": "fa6955c0-5ad4-4b66-b508-6045b6e0123d",
+      "score": {
+        "activeDefects": [
+          "bulk-quantity-subtotal"
+        ],
+        "truePositives": [
+          "bulk-quantity-subtotal"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5317,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:search-case-sensitive",
+      "repeat": 1,
+      "runId": "492a9132-230e-4fe0-bea0-dda7acc1bbb2",
+      "score": {
+        "activeDefects": [
+          "search-case-sensitive"
+        ],
+        "truePositives": [
+          "search-case-sensitive"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5308,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:search-case-sensitive",
+      "repeat": 2,
+      "runId": "1a48f2f4-c780-4507-acb2-6f3ada40d5cb",
+      "score": {
+        "activeDefects": [
+          "search-case-sensitive"
+        ],
+        "truePositives": [
+          "search-case-sensitive"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5246,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:search-case-sensitive",
+      "repeat": 3,
+      "runId": "d9575828-a83d-4927-b170-372cca2f9d0f",
+      "score": {
+        "activeDefects": [
+          "search-case-sensitive"
+        ],
+        "truePositives": [
+          "search-case-sensitive"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5265,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:checkout-accepts-invalid-email",
+      "repeat": 1,
+      "runId": "72eaecf7-5003-415a-9b8a-86a925fb4370",
+      "score": {
+        "activeDefects": [
+          "checkout-accepts-invalid-email"
+        ],
+        "truePositives": [
+          "checkout-accepts-invalid-email"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5909,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:checkout-accepts-invalid-email",
+      "repeat": 2,
+      "runId": "0e0a9791-ad0e-40d7-88f4-e76fac3504dc",
+      "score": {
+        "activeDefects": [
+          "checkout-accepts-invalid-email"
+        ],
+        "truePositives": [
+          "checkout-accepts-invalid-email"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5934,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:checkout-accepts-invalid-email",
+      "repeat": 3,
+      "runId": "edf51f74-fbdc-458c-86d6-8cea62a9511f",
+      "score": {
+        "activeDefects": [
+          "checkout-accepts-invalid-email"
+        ],
+        "truePositives": [
+          "checkout-accepts-invalid-email"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5928,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:checkout-postal-optional",
+      "repeat": 1,
+      "runId": "a15730de-73c8-4288-9540-acbd6509cf5b",
+      "score": {
+        "activeDefects": [
+          "checkout-postal-optional"
+        ],
+        "truePositives": [
+          "checkout-postal-optional"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5972,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:checkout-postal-optional",
+      "repeat": 2,
+      "runId": "4dd84dc2-dbc1-4657-8435-3dcdfa09565d",
+      "score": {
+        "activeDefects": [
+          "checkout-postal-optional"
+        ],
+        "truePositives": [
+          "checkout-postal-optional"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5923,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:checkout-postal-optional",
+      "repeat": 3,
+      "runId": "99ee05a3-376b-4ef0-b0fe-c2a3ccf360e9",
+      "score": {
+        "activeDefects": [
+          "checkout-postal-optional"
+        ],
+        "truePositives": [
+          "checkout-postal-optional"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5898,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:quantity-bounds-unchecked",
+      "repeat": 1,
+      "runId": "9af6e588-7990-4e9e-8d83-36002d07b920",
+      "score": {
+        "activeDefects": [
+          "quantity-bounds-unchecked"
+        ],
+        "truePositives": [
+          "quantity-bounds-unchecked"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5260,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:quantity-bounds-unchecked",
+      "repeat": 2,
+      "runId": "f9d549f8-fe7f-4622-8fe6-4a08c7f40174",
+      "score": {
+        "activeDefects": [
+          "quantity-bounds-unchecked"
+        ],
+        "truePositives": [
+          "quantity-bounds-unchecked"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5284,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:quantity-bounds-unchecked",
+      "repeat": 3,
+      "runId": "9c187c1b-0522-4a7d-a5b4-94ed4e7fe9e7",
+      "score": {
+        "activeDefects": [
+          "quantity-bounds-unchecked"
+        ],
+        "truePositives": [
+          "quantity-bounds-unchecked"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5314,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:cart-script-error",
+      "repeat": 1,
+      "runId": "75880239-edbb-4b22-8034-77ca89a45de6",
+      "score": {
+        "activeDefects": [
+          "cart-script-error"
+        ],
+        "truePositives": [
+          "cart-script-error"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5244,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:cart-script-error",
+      "repeat": 2,
+      "runId": "9eb2b3b9-059d-42ed-bb5e-0898130ce814",
+      "score": {
+        "activeDefects": [
+          "cart-script-error"
+        ],
+        "truePositives": [
+          "cart-script-error"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5265,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "only:cart-script-error",
+      "repeat": 3,
+      "runId": "231777c2-a8c7-41ea-9d9b-d87bdb8e6731",
+      "score": {
+        "activeDefects": [
+          "cart-script-error"
+        ],
+        "truePositives": [
+          "cart-script-error"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 5214,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "combined",
+      "repeat": 1,
+      "runId": "abe44a66-73d9-4537-9680-3a206be8f184",
+      "score": {
+        "activeDefects": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "checkout-postal-optional",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "truePositives": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "checkout-postal-optional",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 7135,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "combined",
+      "repeat": 2,
+      "runId": "c458ad85-7b96-41c1-b0fb-0eca32519296",
+      "score": {
+        "activeDefects": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "checkout-postal-optional",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "truePositives": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "checkout-postal-optional",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 7122,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    },
+    {
+      "config": "combined",
+      "repeat": 3,
+      "runId": "c3948ad6-a1e3-4d5a-9d93-09d9703f8b24",
+      "score": {
+        "activeDefects": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "checkout-postal-optional",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "truePositives": [
+          "cart-total-drops-line",
+          "bulk-quantity-subtotal",
+          "search-case-sensitive",
+          "checkout-accepts-invalid-email",
+          "checkout-postal-optional",
+          "quantity-bounds-unchecked",
+          "cart-script-error"
+        ],
+        "falseNegatives": [],
+        "falsePositives": [],
+        "suspectedMatchingDefects": 0,
+        "suspectedUnmatched": 0,
+        "precision": 1,
+        "recall": 1,
+        "reproductionRate": 1,
+        "coveragePct": 100,
+        "durationMs": 7168,
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "actualCostUsd": 0,
+        "status": "completed"
+      }
+    }
+  ]
+}
