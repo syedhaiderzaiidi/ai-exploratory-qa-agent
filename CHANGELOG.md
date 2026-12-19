@@ -2,6 +2,28 @@
 
 Versions follow the `package.json` version. Dates are from commit history.
 
+## 2.2.0 (research preview)
+
+An upgrade of 2.1, not a rewrite: the agent, oracles, hybrid verification, storage format and run history are unchanged and still read. See [QUALITY.md](QUALITY.md).
+
+### Added
+- **Risk-based evaluation** (`src/quality/`): configurable severity weights (10 / 5 / 2 / 1), risk-weighted detection, weighted precision, per-severity detection and precision, critical requirement coverage, incorrect-pass rate, false positives and negatives, unique vs duplicate findings, cost per accepted defect. The original recall/precision figures are kept. Benchmark and live metrics are separate types; live metrics have no recall or missed-defect field.
+- **Trust gates** with Passed / Failed / Inconclusive / Not applicable results. A failed critical gate prevents an overall pass. Every verdict carries the notice that it is agent reliability, not release approval. Settings come from `quality.config.json`, not the dashboard.
+- **Defect lifecycle**: AI-discovered, deterministically discovered, reproduced and verified, awaiting human review, human-accepted, rejected, duplicate, inconclusive; derived from stored facts and the append-only review log. Discovery attribution and original evidence are preserved. Review time is recorded only when timing exists (`openedAt`).
+- **Enterprise dashboard**: Overview (trust verdict, gates, KPIs, severity and coverage charts), Execution history (compare, trends, filters), Defect management (search, severity / verification / discovery filters, duplicate grouping, evidence, review), Coverage, Cost analytics. Missing data reads *Unavailable*. Responsive and axe-clean.
+- **Reports**: defect, full execution and executive summary reports as HTML, Markdown, JSON and PDF, plus a Jira-compatible CSV. Each defect report includes a reproduction script. Credentials are redacted from every format.
+- **Offline replay** (`scripts/replay-offline.ts`) of stored benchmark and Ponto results, labelled as replay.
+- `scripts/score-external-run.ts` records a reviewer's card-by-card judgments of a stored execution against an external key as an evaluation, so the dashboard can show benchmark metrics for a live run. The key and judgments stay outside the repository.
+- New API: `/api/insights/*` (overview, executions, defects, review, reports). New docs: `QUALITY.md`, `docs/v2.2/`.
+
+### Changed
+- The dashboard's navigation is a sidebar; the previous Results, Live, New run and Hybrid views remain under *Run*.
+- Reinvestigation runs are counted as part of the hybrid execution that started them.
+- Benchmark scoring judges a pass once per requirement and check type: a check that failed in the state that exposes a seeded defect is not also counted as a wrong pass.
+
+### Not changed
+- Stored reports, `schemaVersion`, benchmark results and spending records. No paid API call was made to build or validate 2.2.
+
 ## 2.1.0 (research preview)
 
 ### Fixed

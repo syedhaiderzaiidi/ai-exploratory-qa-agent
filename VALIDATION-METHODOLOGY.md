@@ -71,3 +71,11 @@ replaced by a stricter one with a negative case (for example the viewport compar
   - at least three runs per configuration at equal budget
   - a prompt-only baseline with the same model (the `direct` strategy)
 - Historical scores, reports and spending records are not edited.
+
+## V2.2: benchmark metrics versus live metrics
+
+- Detection rate, recall and missed-defect counts exist only where a known defect list was passed to the scorer. For any other application they are **not calculated**; the live metrics type has no such field.
+- The scorer lives outside the agent. `src/quality/` and `src/reports/` import no answer key and no application-specific name (enforced by `tests/unit/architecture.test.ts`); ground truth is passed in.
+- Weights, gates and the lifecycle are described in [QUALITY.md](QUALITY.md). A trust verdict measures the agent's reliability on the evidence listed, never release readiness.
+- Replaying stored results offline (`scripts/replay-offline.ts`) is allowed and labelled. It never counts as a new live discovery, and a replay of a benchmark that has been unblinded stays unblinded.
+- Human review time is reported only when both timestamps exist.

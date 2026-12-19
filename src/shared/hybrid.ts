@@ -332,11 +332,15 @@ export type Limits = z.infer<typeof LimitsSchema>;
 export const ReviewSchema = z.object({
   target: z.enum(['defect', 'candidate', 'comparison']),
   id: z.string().min(1).max(200),
-  action: z.enum(['approve', 'reject', 'reclassify']),
+  action: z.enum(['approve', 'reject', 'reclassify', 'duplicate']),
   classification: z
     .enum(['confirmed', 'suspected', 'suspected-false-positive', 'intermittent', 'automation-failure', 'not-a-defect'])
     .optional(),
   note: z.string().max(1000).optional(),
+  /** `duplicate` only: the defect this one repeats. */
+  duplicateOf: z.string().max(200).optional(),
+  /** When the reviewer opened the item. Review time is reported only where this was recorded. */
+  openedAt: z.iso.datetime().optional(),
 });
 export type ReviewInput = z.infer<typeof ReviewSchema>;
 export type Review = ReviewInput & { at: string };

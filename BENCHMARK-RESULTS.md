@@ -169,3 +169,56 @@ npm run bench -- --provider anthropic --budget 9 --repeats 1 --quick
 ```
 
 `--budget` is split evenly across the runs. Every request reserves its worst-case cost first, and the lifetime ceiling across dashboard and benchmark is whatever you set in `LIVE_AGGREGATE_CAP_USD` (the 2026-12-13 runs used $15).
+
+## V2.2 offline replay
+
+Version 2.2 adds a risk-based evaluation ([QUALITY.md](QUALITY.md)). Existing results were re-scored with it **offline**: `node scripts/replay-offline.ts` reads stored run reports, starts no browser and calls no model. A replay re-scores what was recorded; it **does not add a discovery**, and the dashboard labels every replayed figure as such. Output of the run below: [benchmarks/results/v2.2-offline-replay.md](benchmarks/results/v2.2-offline-replay.md).
+
+**Demo store (seeded defects, all 31 run reports found in local storage).** Original recall and precision are the figures published at the time and are unchanged.
+
+| Benchmark file | Runs | Original recall | Original precision | Risk-weighted detection | Weighted precision | Critical seeded found | Trust gates |
+|---|---|---|---|---|---|---|---|
+| anthropic-2026-12-13T22-36-29-448Z | 2 | 85.7% | 100.0% | 93.8% | 100.0% | 2 of 2 | Failed |
+| anthropic-2026-12-13T22-55-43-405Z | 2 | 85.7% | 100.0% | 93.8% | 100.0% | 2 of 2 | Failed |
+| deterministic-2026-12-13T20-10-01-195Z | 27 | 100.0% | 100.0% | 100.0% | 100.0% | 12 of 12 | Passed |
+
+The two Claude files fail on a **critical gate that V2.1 did not measure**: in each, one pass on a critical workflow was wrong (1 of 6 critical passes judged), even though every defect that was reported was correct. Recall and precision alone hid it. The risk-weighted figure (93.8%) is higher than recall (85.7%) because the seeded defect that was missed (in both files) is of medium severity, so it costs 2 of 32 points rather than one defect in seven. Severities of the seven seeded defects are the evaluator's own assignment (`src/evaluator/risk.ts`: two critical, one high, three medium, one low), a convention, not an independent rating. A weighted score cannot offset the failed gate. This is the intended behaviour, and it is a finding about the *scoring*, not a new discovery by the agent.
+
+**Ponto Coffee, original V2.1 reports (three executions).** The key is outside this repository and is read from a path you supply; only aggregate figures are written. Only the 20 defects with a documented severity are severity-weighted; the other 20 have no documented severity and are counted only in the totals. Findings were not re-judged, so precision, false positives and incorrect passes are *Unavailable*, not zero.
+
+| Execution | Full / partial / missed (all 40) | Critical found | High found | Risk-weighted detection (documented 20) | Trust gates |
+|---|---|---|---|---|---|
+| 1 | 16 / 4 / 20 | 0 of 2 | 3 of 12 | 29.3% | Failed |
+| 2 | 15 / 5 / 20 | 0 of 2 | 3 of 12 | 32.1% | Failed |
+| 3 | 17 / 1 / 22 | 0 of 2 | 3 of 12 | 23.9% | Failed |
+
+The counts reproduce the published 17.7 average (full + half of partial). The result is the same weakness already documented: no critical defect was found in full. Ponto was scored against its key after these executions, so this is **not a blind result**, and the replay does not make it one.
+
+**SauceDemo and other applications without a known defect list.** No recall, missed-defect count or detection rate is calculated. Their executions appear with live exploratory metrics only.
+
+No paid API was used for any of this.
+
+### V2.2 live executions on Ponto Coffee (two runs, scored against the key)
+
+Two live hybrid executions (`claude-opus-5-5`, Playwright verification, up to 120 exploration steps, 2026-12-19, $2.96 and $2.57). The agent code is the V2.1 agent; V2.2 changed scoring, dashboard and reports, not exploration. The key was read before these runs, so they are **not blind**, and the report cards were judged by one evaluator using the V2.1 scoring rules (a card that merges several defects is credited for each it names).
+
+| | V2.1 corrected (average of 3) | V2.2 run 1 | V2.2 run 2 | V2.2, both runs combined |
+|---|---|---|---|---|
+| Weighted score (of 40) | 26.2 (25 to 27.5) | **30.0** (29 full, 2 partial, 9 missed) | **28.5** (28 full, 1 partial, 11 missed) | 31.0 (30 full, 2 partial) |
+| Precision, V2.1 method (score / (score + false claims)) | 94% | 91% | 97% | n/a |
+| False claims | 1.7 per run | 3 | 1 | n/a |
+| Duplicate cards | 20% | 27% (13 of 48) | 29% (12 of 42) | n/a |
+| Critical defects found in full (of 2) | 0 | 0 (#16 partly) | 0 (#16 partly) | 0 |
+| Cost per run | $1.46 | $2.96 | $2.57 | $5.53 |
+| Time per run | about 22 min | 36 min | 26 min | n/a |
+| Exploration steps used | 58 to 59 (cap 60) | 119 (cap 120) | 96 (cap 120) | n/a |
+
+**These are not like for like.** The V2.1 executions were stopped at 60 exploration steps, although the protocol says 120. The V2.2 runs were allowed 120 and used 119 and 96, which accounts for most of the extra cost and time and plausibly for part of the gain. Both V2.2 runs scored above all three V2.1 runs (25 to 27.5), but with two runs the gap of about 2 to 4 points is suggestive, not established. Read it as: *with a higher step allowance, two runs scored 30.0 and 28.5*, near the researcher's best prompt-only baseline (30.3), at about twice the cost.
+
+**Run-to-run spread.** 27 defects were found in full in both runs. Each run found one or two that the other did not, and four defects (#6, #18, #29, #36) were found in at least one V2.2 run and in none of the three V2.1 runs. Eight defects (#5, #8, #10, #11, #12, #30, #31, #39) were missed in both V2.2 runs and in all V2.1 runs. Neither critical defect was found in full by any run. Defect numbers refer to the benchmark author's list, which this repository does not reproduce.
+
+**False claims.** Run 1 made three and run 2 one. In each run one claim sat inside an otherwise correct card and described a control as unresponsive when it was in a different, already-reported state; run 1 also made one claim that was a symptom of a defect already reported, and one claim about search behaviour that was checked by hand and found to be expected (the search matches names, origins and flavour tags, and its placeholder promises no more). One card in each run also attributes a single stuck indicator to unrelated controls; it is credited, as in V2.1.
+
+**Trust gates (V2.2).** Run 1 failed four: critical detection (0 of 2), high-severity detection (10 of 12, below the 90% threshold), weighted precision (92.0%, below 95%) and reproducible evidence on accepted defects. Run 2 failed three: critical detection, high-severity detection (9 of 12) and reproducible evidence; its weighted precision (98.4%) passed. In both runs the evidence gate fails for the same verified result, which has no screenshot: a repeatable gap in the verification step rather than a one-off.
+
+Cost per legitimate unique defect: $0.085 (run 1) and $0.078 (run 2), against $0.048 in V2.1.

@@ -1,6 +1,6 @@
 {
   "name": "ai-exploratory-qa-agent",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "AI-assisted exploratory testing agent with a restricted Playwright executor, deterministic oracles, evidence-backed bug reports and a reproducible benchmark.",
   "private": true,
   "license": "MIT",

@@ -35,6 +35,9 @@ import { RunStore } from '../src/agent/store.ts';
 import { appVersion, playwrightVersion } from '../src/agent/versions.ts';
 import { RunConfigSchema } from '../src/shared/schemas.ts';
 import { fmtMetric, scoreRun, type RunScore } from '../src/evaluator/score.ts';
+import { evaluationFor, riskMetricsForRuns } from '../src/evaluator/risk.ts';
+import { percent } from '../src/quality/ratio.ts';
+import type { RunReport } from '../src/shared/schemas.ts';
 
 const { values } = parseArgs({
   options: {
@@ -137,6 +140,8 @@ interface RunRecord {
   score: RunScore;
 }
 const records: RunRecord[] = [];
+/** Kept in memory only, for the risk-weighted figures; the stored run reports are the record. */
+const scored: Array<{ report: RunReport; active: string[]; key: string; config: string }> = [];
 
 for (const cfg of configs) {
   for (let rep = 1; rep <= repeats; rep++) {
@@ -164,6 +169,7 @@ for (const cfg of configs) {
       await runs.save(report);
       const score = scoreRun(report, cfg.defects);
       records.push({ config: cfg.name, repeat: rep, runId: id, score });
+      scored.push({ report, active: cfg.defects, key: id, config: cfg.name });
       console.log(
         `${cfg.name.padEnd(42)} #${rep} ${score.status.padEnd(9)} TP=${score.truePositives.length} FN=${score.falseNegatives.length} FP=${score.falsePositives.length} ` +
           `P=${fmtMetric(score.precision)} R=${fmtMetric(score.recall)} cov=${score.coveragePct}% ${(score.durationMs / 1000).toFixed(1)}s`,
@@ -230,7 +236,21 @@ const overall = {
   costIsMock: provider === 'deterministic',
 };
 
-const summary = { ...meta, finishedAt: new Date().toISOString(), status: 'completed', overall, rows, runs: records };
+// Risk-weighted figures (V2.2). Additive: every original field above is unchanged, so earlier result files stay comparable.
+const riskOverall = riskMetricsForRuns(scored);
+const riskByConfig = Object.fromEntries(configs.map((c) => [c.name, riskMetricsForRuns(scored.filter((r) => r.config === c.name))]));
+const evaluation = evaluationFor({
+  id: `bench-${provider}-${stamp}`.toLowerCase(),
+  title: `${meta.providerLabel} · demo store benchmark`,
+  origin: 'benchmark-run',
+  runs: scored,
+  groundTruth: 'Seeded defects of the demo store, held by the evaluator and never given to the agent.',
+  original: { precision: overall.precision, recall: overall.recall, truePositives: tpAll, falseNegatives: fnAll, falsePositives: fpAll },
+});
+mkdirSync(path.join(values.data!, 'evaluations'), { recursive: true });
+writeFileSync(path.join(values.data!, 'evaluations', `${evaluation.id}.json`), JSON.stringify(evaluation, null, 2) + '\n');
+
+const summary = { ...meta, finishedAt: new Date().toISOString(), status: 'completed', overall, rows, runs: records, risk: { overall: riskOverall, byConfig: riskByConfig, trust: evaluation.verdict } };
 const base = path.join(values.out!, `${provider}-${stamp}`);
 writeFileSync(`${base}.json`, JSON.stringify(summary, null, 2) + '\n');
 
@@ -248,6 +268,18 @@ const md: string[] = [
   `| **All** | ${overall.runs} | ${tpAll} | ${fnAll} | ${fpAll} | ${fmtMetric(overall.precision)} | ${fmtMetric(overall.recall)} | | | | ${overall.configsConsistent}/${overall.configs} |`,
   '',
   `Cost: $${overall.totalCostUsd.toFixed(4)}${overall.costIsMock ? ' (deterministic harness: no paid inference)' : ''}`,
+  '',
+  '## Risk-weighted evaluation (V2.2)',
+  '',
+  `Weights ${Object.entries(riskOverall.weights).map(([k, v]) => `${k} ${v}`).join(' · ')}. Severities of the seeded defects are the evaluation's own assignment (see src/evaluator/risk.ts).`,
+  '',
+  '| Severity | Seeded | Detected | Detection rate | Precision (claims) |',
+  '|---|---|---|---|---|',
+  ...(['critical', 'high', 'medium', 'low'] as const).map((s) => `| ${s} | ${riskOverall.detection.bySeverity[s].total} | ${riskOverall.detection.bySeverity[s].full} | ${percent(riskOverall.detection.bySeverity[s].rate)} | ${percent(riskOverall.precision.bySeverity[s].precision)} |`),
+  '',
+  `Risk-weighted detection ${percent(riskOverall.detection.riskWeightedStrict.value)} (strict) · weighted precision ${percent(riskOverall.precision.weighted.value)} · false positives ${riskOverall.falsePositives} · false negatives ${riskOverall.falseNegatives} · incorrect passes ${riskOverall.incorrectPass.incorrect} of ${riskOverall.incorrectPass.judged} judged · duplicates ${riskOverall.findings.duplicates} · critical requirement coverage ${percent(riskOverall.criticalCoverage)}`,
+  '',
+  `Trust gates (agent reliability, not release readiness): **${evaluation.verdict.result}**. ${evaluation.verdict.summary}`,
   '',
 ];
 writeFileSync(`${base}.md`, md.join('\n'));

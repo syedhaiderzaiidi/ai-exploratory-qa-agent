@@ -1,27 +1,45 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api, type RunListItem, type RunReport, type ServerConfig, type UsageSummary } from './api.ts';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api, type InsightsOverview, type RunListItem, type RunReport, type ServerConfig } from './api.ts';
 import { NewRunView } from './views/NewRun.tsx';
 import { LiveView } from './views/Live.tsx';
 import { ResultsView } from './views/Results.tsx';
-import { DefectsView } from './views/Defects.tsx';
-import { HistoryView } from './views/History.tsx';
 import { HybridView } from './views/Hybrid.tsx';
+import { OverviewView } from './views/Overview.tsx';
+import { ExecutionsView } from './views/Executions.tsx';
+import { DefectManagementView } from './views/DefectManagement.tsx';
+import { CoverageView } from './views/Coverage.tsx';
+import { CostView } from './views/Cost.tsx';
+import { topLevel } from './views/shared.tsx';
 import { useRun } from './useRun.ts';
 
-export type ViewId = 'new' | 'live' | 'results' | 'defects' | 'history' | 'hybrid';
+export type ViewId = 'overview' | 'history' | 'defects' | 'coverage' | 'cost' | 'new' | 'live' | 'hybrid' | 'results';
 
-const VIEWS: Array<{ id: ViewId; label: string }> = [
-  { id: 'new', label: 'New test execution' },
-  { id: 'live', label: 'Live execution' },
-  { id: 'results', label: 'Test results' },
-  { id: 'defects', label: 'Defects' },
-  { id: 'history', label: 'Execution history' },
-  { id: 'hybrid', label: 'Hybrid verification' },
+const GROUPS: Array<{ title: string; items: Array<{ id: ViewId; label: string }> }> = [
+  {
+    title: 'Quality',
+    items: [
+      { id: 'overview', label: 'Overview' },
+      { id: 'history', label: 'Execution history' },
+      { id: 'defects', label: 'Defects' },
+      { id: 'coverage', label: 'Coverage' },
+      { id: 'cost', label: 'Cost analytics' },
+    ],
+  },
+  {
+    title: 'Run',
+    items: [
+      { id: 'new', label: 'New test execution' },
+      { id: 'live', label: 'Live execution' },
+      { id: 'hybrid', label: 'Hybrid verification' },
+      { id: 'results', label: 'Run details' },
+    ],
+  },
 ];
+const ALL = GROUPS.flatMap((g) => g.items);
 
 function viewFromHash(): ViewId {
   const h = window.location.hash.replace('#', '');
-  return (VIEWS.find((v) => v.id === h)?.id ?? 'new') as ViewId;
+  return (ALL.find((v) => v.id === h)?.id ?? 'overview') as ViewId;
 }
 
 export function App() {
@@ -29,18 +47,27 @@ export function App() {
   const [config, setConfig] = useState<ServerConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [runs, setRuns] = useState<RunListItem[]>([]);
-  const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
+  const [overview, setOverview] = useState<InsightsOverview | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const { report, events } = useRun(runId);
 
   const refresh = useCallback(async () => {
     try {
-      const [r, u] = await Promise.all([api.runs(), api.usage()]);
+      const r = await api.runs();
       setRuns(r);
-      setUsage(u);
       setRunId((cur) => cur ?? r[0]?.id ?? null);
     } catch {
-      /* shown via config error */
+      /* shown via the config error */
+    }
+    try {
+      const o = await api.insights();
+      setOverview(o);
+      setOverviewError(null);
+      setSelectedKey((cur) => (cur && o.executions.some((e) => e.key === cur) ? cur : (topLevel(o.executions)[0]?.key ?? null)));
+    } catch (e) {
+      setOverviewError(e instanceof Error ? e.message : String(e));
     }
   }, []);
 
@@ -56,23 +83,29 @@ export function App() {
     if (report && report.status !== 'running') void refresh();
   }, [report?.status, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const go = (v: ViewId) => {
+  const go = useCallback((v: string) => {
     window.location.hash = v;
-    setView(v);
+    setView(v as ViewId);
     // A new view starts at the top, and focus moves to it for keyboard and screen-reader users.
     window.scrollTo({ top: 0 });
     document.getElementById('main')?.focus({ preventScroll: true });
+  }, []);
+
+  /** Open one execution: its overview, and (for a single run) its step-by-step detail. */
+  const openExecution = (key: string) => {
+    setSelectedKey(key);
+    const [kind, id] = key.split(':');
+    if (kind === 'run' && id) setRunId(id);
+    go('overview');
   };
 
-  const openRun = (id: string, v: ViewId = 'results') => {
-    setRunId(id);
-    go(v);
-  };
+  const open = useMemo(() => overview?.executions.filter((e) => e.status === 'running').length ?? 0, [overview]);
+  const awaiting = useMemo(() => (overview ? topLevel(overview.executions).reduce((s, e) => s + e.defects.awaitingReview, 0) : 0), [overview]);
 
   return (
-    <div className="shell">
+    <div className="app">
       <a className="skip" href="#main">Skip to content</a>
-      <header className="topbar">
+      <aside className="sidebar">
         <div className="brand">
           <span className="logo" aria-hidden="true">✓</span>
           <div>
@@ -80,26 +113,43 @@ export function App() {
             <span className="sub">Evidence-backed exploratory testing</span>
           </div>
         </div>
+        <nav aria-label="Dashboard sections">
+          {GROUPS.map((g) => (
+            <div key={g.title} className="nav-group">
+              <span className="nav-title">{g.title}</span>
+              <ul>
+                {g.items.map((v) => (
+                  <li key={v.id}>
+                    <a href={`#${v.id}`} aria-current={view === v.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(v.id); }}>
+                      {v.label}
+                      {v.id === 'defects' && awaiting > 0 ? <span className="count"><span className="sr-only">, </span>{awaiting}<span className="sr-only"> awaiting review</span></span> : null}
+                      {v.id === 'live' && open > 0 ? <span className="count live"><span className="sr-only">, </span>{open}<span className="sr-only"> running</span></span> : null}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
         <RunBadge report={report} />
-      </header>
-      <nav className="tabs" aria-label="Dashboard sections">
-        {VIEWS.map((v) => (
-          <a key={v.id} href={`#${v.id}`} aria-current={view === v.id ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(v.id); }}>
-            {v.label}
-            {v.id === 'defects' && report ? <span className="count"><span className="sr-only">, </span>{report.summary.confirmedDefects + report.summary.suspectedDefects}<span className="sr-only"> open</span></span> : null}
-          </a>
-        ))}
-      </nav>
-      <main id="main" tabIndex={-1}>
-        {configError && <div className="banner error" role="alert">Cannot reach the API: {configError}</div>}
-        {view === 'new' && config && <NewRunView config={config} onStarted={(id) => { setRunId(id); go('live'); void refresh(); }} />}
-        {view === 'live' && <LiveView report={report} events={events} onCancel={() => runId && api.cancel(runId)} onOpenResults={() => go('results')} />}
-        {view === 'results' && <ResultsView report={report} />}
-        {view === 'defects' && <DefectsView report={report} />}
-        {view === 'history' && <HistoryView runs={runs} usage={usage} selected={runId} onOpen={openRun} />}
-        {view === 'hybrid' && config && <HybridView config={config} runs={runs} onFinished={refresh} />}
-      </main>
-      <footer className="foot">Runs on loopback only · Deterministic harness results are labelled separately from live model results.</footer>
+      </aside>
+      <div className="content">
+        <main id="main" tabIndex={-1}>
+          {configError && <div className="banner error" role="alert">Cannot reach the API: {configError}</div>}
+          {view === 'overview' && <OverviewView overview={overview} error={overviewError} selectedKey={selectedKey} onSelect={setSelectedKey} go={go} />}
+          {view === 'history' && <ExecutionsView overview={overview} error={overviewError} onOpen={openExecution} />}
+          {view === 'defects' && <DefectManagementView overview={overview} onChanged={() => void refresh()} />}
+          {view === 'coverage' && <CoverageView overview={overview} error={overviewError} selectedKey={selectedKey} onSelect={setSelectedKey} />}
+          {view === 'cost' && <CostView overview={overview} error={overviewError} selectedKey={selectedKey} onSelect={setSelectedKey} onOpen={openExecution} />}
+          {view === 'new' && config && <NewRunView config={config} onStarted={(id) => { setRunId(id); go('live'); void refresh(); }} />}
+          {view === 'live' && <LiveView report={report} events={events} onCancel={() => runId && api.cancel(runId)} onOpenResults={() => go('results')} />}
+          {view === 'results' && <ResultsView report={report} />}
+          {view === 'hybrid' && config && <HybridView config={config} runs={runs} onFinished={() => void refresh()} />}
+        </main>
+        <footer className="foot">
+          Runs on loopback only · Benchmark metrics (known defect list) are kept apart from live exploratory metrics · An agent-reliability verdict is not release approval.
+        </footer>
+      </div>
     </div>
   );
 }
@@ -108,7 +158,7 @@ function RunBadge({ report }: { report: RunReport | null }) {
   if (!report) return <span className="pill muted">No run selected</span>;
   return (
     <span className={`pill status-${report.status}`} role="status">
-      {report.label ?? report.id.slice(0, 8)} · {report.status}
+      Run {report.label ?? report.id.slice(0, 8)} · {report.status}
     </span>
   );
 }

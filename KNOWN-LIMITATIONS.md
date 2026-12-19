@@ -49,3 +49,13 @@
 - **The reporting correction** was evaluated by offline replay of recorded runs, not by a new live run.
 - **Cost and speed:** about 22 minutes and $1.46 per run, against a plain checklist prompt that scored higher in the researcher's runs in about 3.5 minutes.
 - **No default spending allowance.** Live mode stays blocked until `LIVE_AGGREGATE_CAP_USD` and `LIVE_VERIFIED_FUNDS_USD` are set explicitly.
+
+## V2.2 quality model
+
+- **Weights are conventions, not measurements.** 10 / 5 / 2 / 1 and the gate thresholds are defaults; change them in `quality.config.json` and record why.
+- **Severity of the Ponto defects is documented for 20 of 40.** The rest are excluded from severity-weighted figures; the Ponto replay re-uses published per-defect judgments and does not re-judge findings, so precision there is *Unavailable*.
+- **Replays add nothing new.** They re-score recorded reports; they say nothing about how the agent would do today.
+- **Defect-level lifecycle needs people.** Nothing is *human-accepted* until someone decides, so cost per accepted defect and review time are *Unavailable* on all stored executions.
+- **Critical-workflow coverage** treats requirement categories `auth`, `cart` and `checkout` as critical unless configured; applications that name things differently need the config.
+- **PDF export** needs the Playwright Chromium already used by the agent; if it is missing the server says so and the other formats still work.
+- The dashboard is still a local single-user tool; the review controls have no sign-in and record no reviewer identity.

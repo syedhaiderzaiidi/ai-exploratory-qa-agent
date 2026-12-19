@@ -11,7 +11,7 @@ An exploratory-testing assistant that reads business requirements, drives a real
 
 ## Status
 
-**Research prototype, version 2.1.** It is a local, single-user tool. It has been measured against one external benchmark application and one self-built demo store, with small samples. It is **not production-ready**, does not replace human QA engineers, and has not yet been shown to generalise to applications nobody has tuned it for. See [Known limitations](KNOWN-LIMITATIONS.md) and [Benchmark results](BENCHMARK-RESULTS.md).
+**Research prototype, version 2.2.** It is a local, single-user tool. It has been measured against one external benchmark application and one self-built demo store, with small samples. It is **not production-ready**, does not replace human QA engineers, and has not yet been shown to generalise to applications nobody has tuned it for. See [Known limitations](KNOWN-LIMITATIONS.md) and [Benchmark results](BENCHMARK-RESULTS.md).
 
 ## The problem
 
@@ -68,6 +68,20 @@ flowchart LR
 5. **Reporting integrity.** Every finding the AI recorded is forwarded to the report or explained. The report states how many were recorded, shown and missing, and starts with `REPORT INCOMPLETE` if one is lost. This was added after a benchmark showed an earlier report silently dropping findings; see [the journey](#benchmark-and-engineering-journey).
 
 Also included: [guided regression mode](REGRESSION-MODE.md) (replays a written case list with attended sign-in and a write guard), free accessibility and responsive audits on every new page state (axe-core, a keyboard walk, layout, contrast and target-size rules at desktop and phone widths), and a separate evaluator that scores the agent against hidden ground truth. Details: [ARCHITECTURE.md](ARCHITECTURE.md), [HYBRID-VERIFICATION.md](HYBRID-VERIFICATION.md).
+
+## Quality model and dashboard (V2.2)
+
+Version 2.2 adds a risk-based way to judge the agent itself. See [QUALITY.md](QUALITY.md).
+
+- **Risk-weighted evaluation.** Severity weights (Critical 10, High 5, Medium 2, Low 1; configurable), risk-weighted detection, weighted precision, incorrect passes on critical workflows, duplicates, cost per *accepted* defect. The original recall and precision figures are kept.
+- **Benchmark metrics are kept apart from live metrics.** For an application without a known defect list, recall and "missed defects" are not calculated; the dashboard says *Unavailable* instead.
+- **Trust gates** (Passed, Failed, Inconclusive, Not applicable). A failed critical gate prevents an overall pass whatever the scores. The verdict describes the agent's reliability, **not whether an application can be released**.
+- **Defect lifecycle.** AI-discovered, deterministically discovered, reproduced and verified, awaiting review, human-accepted, rejected, duplicate, inconclusive. AI confidence is never treated as proof.
+- **Dashboard.** Overview, execution history with comparison and trends, defect management, coverage and cost analytics.
+- **Reports.** Defect, full-execution and executive reports as HTML, Markdown, JSON and PDF, plus a Jira-compatible CSV, with reproduction scripts and credential redaction.
+- **Offline replay** of stored results (`node scripts/replay-offline.ts`), with no model call and no cost. A replay is labelled and never counts as a new discovery.
+
+![Overview of one execution: trust gates, risk-weighted figures, severity and coverage charts](docs/v2.2/screenshots/after-overview.png)
 
 ## Safety
 
@@ -129,6 +143,7 @@ Full tables, limits and the demo-store benchmark: [BENCHMARK-RESULTS.md](BENCHMA
 npm run lint && npm run typecheck
 npm test                           # unit + integration + API
 npm run build && npm run test:e2e
+node scripts/replay-offline.ts     # re-score stored benchmark results, offline
 npm run bench -- --quick --repeats 1
 npm run scan:secrets
 ```

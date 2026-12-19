@@ -17,6 +17,7 @@ import { PRICING_SOURCE } from '../agent/pricing.ts';
 import type { AgentProvider } from '../agent/providers/types.ts';
 import type { HybridDeps } from '../agent/hybrid/orchestrator.ts';
 import { hybridRoutes } from './hybrid.ts';
+import { insightsRoutes } from './insights.ts';
 
 export interface AppOptions {
   dataDir: string;
@@ -69,6 +70,15 @@ export function createApp(opts: AppOptions) {
     busy: () => active.size >= maxConcurrent,
     deps: opts.hybridDeps,
     readJson: (req) => readJson(req),
+  });
+
+  const insights = insightsRoutes({
+    dataDir: opts.dataDir,
+    runs: store,
+    hybrid: hybrid.store,
+    env,
+    readJson: (req) => readJson(req),
+    isActive: (id) => active.has(id) || hybrid.isActive(id),
   });
 
   const server = http.createServer((req, res) => {
@@ -325,6 +335,7 @@ export function createApp(opts: AppOptions) {
         return json(res, 405, { error: 'Method not allowed' });
       }
       if (await hybrid.handle(req, res, url)) return;
+      if (await insights.handle(req, res, url)) return;
       if (p.startsWith('/api/')) return json(res, 404, { error: 'Not found' });
       if (method === 'GET' || method === 'HEAD') return serveStatic(req, res, p);
       return json(res, 405, { error: 'Method not allowed' });

@@ -22,7 +22,7 @@ export function reviewedDefects(report: HybridReport, reviews: Review[]): Review
     const review = latest(reviews, 'defect', d.id);
     if (!review) return d;
     const status =
-      review.action === 'reject'
+      review.action === 'reject' || review.action === 'duplicate'
         ? 'not-a-defect'
         : review.action === 'reclassify' && review.classification
           ? review.classification

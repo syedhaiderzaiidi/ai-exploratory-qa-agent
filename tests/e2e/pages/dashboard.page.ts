@@ -11,7 +11,7 @@ export class DashboardPage {
     this.stopButton = page.getByRole('button', { name: 'Stop run' });
   }
 
-  async goto(view: 'new' | 'live' | 'results' | 'defects' | 'history' | 'hybrid' = 'new') {
+  async goto(view: 'new' | 'live' | 'results' | 'defects' | 'history' | 'hybrid' | 'overview' | 'coverage' | 'cost' = 'new') {
     await this.page.goto(`/#${view}`);
     await expect(this.page.getByRole('navigation', { name: 'Dashboard sections' })).toBeVisible();
   }
@@ -35,7 +35,8 @@ export class DashboardPage {
 
   async start() {
     await this.startButton.click();
-    await expect(this.page.getByRole('heading', { name: 'Live execution' })).toBeVisible();
+    // Starting launches a browser against the target; give a busy machine time before calling it a failure.
+    await expect(this.page.getByRole('heading', { name: 'Live execution' })).toBeVisible({ timeout: 30_000 });
   }
 
   stat(label: string) {
@@ -54,13 +55,21 @@ export class DefectsPanel {
   constructor(page: Page) {
     this.page = page;
   }
-  findings() {
-    return this.page.locator('article.finding');
+  /** The newest execution only, so earlier runs stored in the data folder do not change the counts. */
+  async scopeToLatest() {
+    const picker = this.page.getByLabel('Scope');
+    await picker.selectOption({ index: 1 });
+  }
+  rows() {
+    return this.page.locator('button.defect-row');
+  }
+  detail() {
+    return this.page.locator('.detail-panel');
   }
   async search(text: string) {
-    await this.page.getByLabel('Search findings').fill(text);
+    await this.page.getByLabel(/^Search title/).fill(text);
   }
   async toggleSeverity(name: string) {
-    await this.page.getByRole('group', { name: 'Severity' }).getByLabel(name).click();
+    await this.page.getByRole('group', { name: 'Severity' }).getByLabel(new RegExp(`^${name}`)).click();
   }
 }

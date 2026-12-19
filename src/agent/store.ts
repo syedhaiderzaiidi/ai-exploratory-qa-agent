@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunReportSchema, type RunReport } from '../shared/schemas.ts';
 
@@ -60,6 +60,24 @@ export class RunStore {
       }
     }
     return n;
+  }
+
+  /** A person's decisions about this run's findings, appended beside the report and never inside it. */
+  async addReview(id: string, review: Record<string, unknown>): Promise<void> {
+    await mkdir(this.runDir(id), { recursive: true });
+    await appendFile(path.join(this.runDir(id), 'reviews.jsonl'), `${JSON.stringify(review)}\n`, 'utf8');
+  }
+
+  async reviews<T = Record<string, unknown>>(id: string): Promise<T[]> {
+    try {
+      const raw = await readFile(path.join(this.runDir(id), 'reviews.jsonl'), 'utf8');
+      return raw
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as T);
+    } catch {
+      return [];
+    }
   }
 
   screenshotPath(id: string, file: string): string {

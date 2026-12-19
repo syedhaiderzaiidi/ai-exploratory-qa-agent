@@ -27,6 +27,11 @@
 | `src/agent/verify/` | Independent Playwright checks built from acceptance criteria, each in a new session; no provider involved |
 | `src/agent/hybrid/` | Criteria, evidence mapping, reconciliation, discrepancy queue, defect registry, orchestration, storage, review and exports |
 | `src/server/hybrid.ts`, `scripts/hybrid.ts` | HTTP routes and command line for hybrid executions |
+| `src/quality/` | V2.2: pure evaluation. Severity weights, benchmark and live metrics, trust gates, defect lifecycle, unified defect records, coverage, execution history and filters. No I/O, no ground truth; the key is passed in |
+| `src/evaluator/risk.ts` | V2.2: adapts the evaluator's answer key for the demo store to `src/quality` input (evaluator side only) |
+| `src/reports/` | V2.2: one report model rendered to HTML, Markdown, JSON, PDF (Playwright) and Jira CSV; reproduction scripts; credential redaction pass |
+| `src/server/insights.ts`, `src/server/reports.ts` | V2.2: `/api/insights/*` (overview, executions, defects, review) and report downloads |
+| `scripts/replay-offline.ts` | V2.2: offline re-scoring of stored results; no provider, no network |
 | `src/agent/providers/deterministic.ts` | Rule-based harness provider (no AI) |
 | `src/agent/providers/anthropic.ts` | Live provider: official SDK, strict tool schemas, live-mode gates, ledger reservations |
 | `src/agent/budget.ts`, `pricing.ts` | Usage ledger and recorded model prices |
@@ -101,3 +106,13 @@ Each run is written to `data/runs/<id>/report.json` with screenshots in `data/ru
 Hybrid executions are written to `data/hybrid/<id>/`, with each source's original results written once and review decisions appended beside the report. See [HYBRID-VERIFICATION.md](HYBRID-VERIFICATION.md).
 
 **Reporting integrity.** The orchestrator builds a finding ledger (`findingLedger`): every finding the AI run recorded is mapped to a defect card, a check result, an inconclusive listing, or flagged `missing`, and a report with any `missing` entry opens with `REPORT INCOMPLETE`. Tests: `tests/unit/hybrid-findings.test.ts`.
+
+## V2.2 quality layer
+
+```
+stored reports (runs, hybrids, reviews.jsonl)  ──►  src/quality  ──►  /api/insights/*  ──►  dashboard
+                                                       ▲   └────────►  src/reports  ──►  HTML · MD · JSON · PDF · CSV
+        known defect list (evaluator side only) ───────┘
+```
+
+Stored data is never rewritten: severities are mapped on read, the lifecycle is derived from stored facts plus the append-only review log, and evaluations (benchmark runs and offline replays) are separate records under `<DATA_DIR>/evaluations/`. `tests/unit/architecture.test.ts` keeps the agent, server and dashboard away from the evaluator, and keeps `src/quality` and `src/reports` free of answer keys and application names, and `src/quality` free of file and network access (the server, the PDF step and the replay script do the I/O at the edges). Gate settings come from `quality.config.json`, never from the dashboard. See [QUALITY.md](QUALITY.md).

@@ -240,6 +240,7 @@ export function hybridRoutes(opts: HybridRoutesOptions) {
     handle,
     store,
     activeCount: () => active.size,
+    isActive: (id: string) => active.has(id),
     async close() {
       for (const run of active.values()) run.controller.abort();
       await Promise.allSettled([...active.values()].map((r) => r.done));

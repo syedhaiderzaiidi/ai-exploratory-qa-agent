@@ -41,6 +41,15 @@ describe('architecture boundaries', () => {
     }
   });
 
+  it('the quality engine and reports are pure: no answer keys, no I/O, no application names', () => {
+    for (const f of [...files(path.join(root, 'src/quality')), ...files(path.join(root, 'src/reports'))]) {
+      const src = readFileSync(f, 'utf8');
+      expect(src, f).not.toMatch(/from '[^']*(demo-store\/defects|evaluator\/|ground-truth)[^']*'/);
+      expect(src, f).not.toMatch(/ponto|cart-total-drops-line|bulk-quantity-subtotal|search-case-sensitive|checkout-postal-optional/i);
+      if (f.includes(`${path.sep}quality${path.sep}`)) expect(src, f).not.toMatch(/from 'node:(fs|http|net|child_process)/);
+    }
+  });
+
   it('the external SauceDemo smoke test is excluded from normal test runs', () => {
     const cfg = readFileSync(path.join(root, 'playwright.config.ts'), 'utf8');
     expect(cfg).toMatch(/testDir: '\.\/tests\/e2e'/);

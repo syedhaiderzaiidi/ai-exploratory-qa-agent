@@ -1,6 +1,7 @@
 import type { Finding, RunConfigInput, RunEvent, RunReport } from '../../src/shared/schemas.ts';
 import type { EvidenceRef, HybridReport, Limits, Mode, Review } from '../../src/shared/hybrid.ts';
 import type { QueueEntry, ReviewedCandidate, ReviewedDefect } from '../../src/agent/hybrid/review.ts';
+import type { BenchmarkMetrics, DefectRecord, Evaluation, ExecutionAssessment, ExecutionSummary, SeverityWeights, TrustVerdict } from '../../src/quality/index.ts';
 
 export type { Finding, RunEvent, RunReport };
 
@@ -100,4 +101,56 @@ export const api = {
   hybridPromote: (id: string, candidateId: string) => request<{ file: string; note: string }>(`/api/hybrid/${id}/candidates/${candidateId}/promote`, { method: 'POST', body: '{}' }),
   hybridExportUrl: (id: string, format: 'json' | 'md' | 'html') => `/api/hybrid/${id}/export?format=${format}`,
   evidenceUrl: (e: EvidenceRef) => `/api/${e.store}/${e.executionId}/screenshots/${e.file}`,
+
+  insights: () => request<InsightsOverview>('/api/insights/overview'),
+  insightExecution: (key: string) => request<ExecutionDetail>(`/api/insights/executions/${key.replace(':', '/')}`),
+  insightDefects: (executionKey?: string) => request<DefectsResponse>(`/api/insights/defects${executionKey ? `?execution=${encodeURIComponent(executionKey)}` : ''}`),
+  insightReview: (body: InsightReviewBody) => request<{ record: DefectRecord | null; summary: ExecutionSummary }>('/api/insights/review', { method: 'POST', body: JSON.stringify(body) }),
+  reportUrl: (type: ReportType, params: { execution: string; defect?: string; format: ReportFormat; include?: 'accepted' | 'standing' }) => {
+    const q = new URLSearchParams({ execution: params.execution, format: params.format });
+    if (params.defect) q.set('defect', params.defect);
+    if (params.include) q.set('include', params.include);
+    return `/api/insights/reports/${type}?${q.toString()}`;
+  },
 };
+
+export type ReportType = 'defect' | 'execution' | 'executive' | 'jira';
+export type ReportFormat = 'html' | 'md' | 'json' | 'pdf' | 'csv';
+
+export interface EvaluationItem {
+  id: string;
+  title: string;
+  origin: Evaluation['origin'];
+  createdAt: string;
+  executionIds: string[];
+  groundTruth: string;
+  provider: Evaluation['provider'] | null;
+  costUsd: number | null;
+  durationMs: number | null;
+  metrics: BenchmarkMetrics;
+  verdict: TrustVerdict;
+  original: Record<string, unknown> | null;
+  notes: string[];
+}
+export interface InsightsOverview {
+  generatedAt: string;
+  config: { source: string; errors: string[]; weights: SeverityWeights; gates: Record<string, unknown> };
+  scopeNotice: string;
+  executions: Array<ExecutionSummary & { supersededBy: string | null }>;
+  evaluations: EvaluationItem[];
+}
+export type ExecutionDetail = ExecutionAssessment & { supersededBy: string | null; configSource: string };
+export interface DefectsResponse {
+  records: DefectRecord[];
+  executions: string[];
+  hiddenAsPartOfHybrid: string[];
+}
+export interface InsightReviewBody {
+  executionKey: string;
+  id: string;
+  action: 'approve' | 'reject' | 'reclassify' | 'duplicate';
+  classification?: string;
+  note?: string;
+  duplicateOf?: string;
+  openedAt?: string;
+}
