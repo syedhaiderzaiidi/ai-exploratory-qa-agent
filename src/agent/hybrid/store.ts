@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { EvidenceRef, HybridReport, RegressionCandidate, Review, TestResult } from '../../shared/hybrid.ts';
@@ -10,6 +10,7 @@ import type { RunStore } from '../store.ts';
  */
 export class HybridStore {
   readonly root: string;
+  private readonly saveQueue = new Map<string, Promise<void>>();
   constructor(root: string) {
     this.root = root;
   }
@@ -23,12 +24,21 @@ export class HybridStore {
     return path.join(this.dir(id), 'screenshots');
   }
 
-  async save(report: HybridReport): Promise<void> {
-    const dir = this.dir(report.id);
-    await mkdir(dir, { recursive: true });
-    const tmp = path.join(dir, `report.json.${process.pid}.tmp`);
-    await writeFile(tmp, JSON.stringify(report, null, 2), 'utf8');
-    await rename(tmp, path.join(dir, 'report.json'));
+  save(report: HybridReport): Promise<void> {
+    const prev = this.saveQueue.get(report.id) ?? Promise.resolve();
+    const run = async () => {
+      const dir = this.dir(report.id);
+      await mkdir(dir, { recursive: true });
+      const tmp = path.join(dir, `report.json.${process.pid}.${randomUUID()}.tmp`);
+      await writeFile(tmp, JSON.stringify(report, null, 2), 'utf8');
+      await rename(tmp, path.join(dir, 'report.json'));
+    };
+    const next = prev.then(run, run);
+    const tail = next.finally(() => {
+      if (this.saveQueue.get(report.id) === tail) this.saveQueue.delete(report.id);
+    });
+    this.saveQueue.set(report.id, tail);
+    return next;
   }
 
   async load(id: string): Promise<HybridReport | null> {
@@ -74,10 +84,17 @@ export class HybridStore {
   async reviews(id: string): Promise<Review[]> {
     try {
       const raw = await readFile(path.join(this.dir(id), 'reviews.jsonl'), 'utf8');
-      return raw
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as Review);
+      const out: Review[] = [];
+      for (const line of raw.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          out.push(JSON.parse(trimmed) as Review);
+        } catch {
+          /* skip a single truncated/corrupt line without losing valid review history */
+        }
+      }
+      return out;
     } catch {
       return [];
     }

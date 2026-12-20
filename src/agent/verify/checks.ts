@@ -132,20 +132,20 @@ async function submitValid(d: Driver) {
 }
 
 /** Visit sign-in, listing, cart and checkout the way a shopper would, without reloading. */
-async function walk(d: Driver, visit: (path: PageKind) => void) {
-  visit(d.page);
+async function walk(d: Driver, visit: (path: PageKind) => void | Promise<void>) {
+  await visit(d.page);
   await d.signIn();
-  visit(d.page);
+  await visit(d.page);
   const item = d.obs.listItems[0];
   if (item) await d.addItem(item);
   const cart = d.find(/^cart\b|shopping[ -]?cart|^basket\b/i);
   if (!cart) return;
   await d.click(cart);
-  visit(d.page);
+  await visit(d.page);
   const checkout = d.find(/check ?out/i);
   if (!checkout) return;
   await d.click(checkout);
-  visit(d.page);
+  await visit(d.page);
 }
 
 /* ---------- catalogue ---------- */
@@ -359,6 +359,7 @@ function build(criterion: Criterion, requirement: string, add: (dimension: strin
         if (tried.length === 0) throw new Blocked('NOT_OFFERED');
         await d.toCart();
         const still = tried.filter((i) => d.lineNames().includes(i));
+        if (still.length) shot ??= d.lastShot;
         const bad = [...new Set([...dead, ...still])];
         const problems = bad.length ? [`Remove does not take these out of the cart: ${bad.join(', ')}`] : [];
         return result(d, 'Remove on the list takes that item out of the cart', problems, `${tried.length} item(s) removed`, {
@@ -574,12 +575,13 @@ function build(criterion: Criterion, requirement: string, add: (dimension: strin
       return add(undefined, async (d) => {
         await d.viewport(MOBILE.width, MOBILE.height);
         const seen: Observed[] = [];
-        await walk(d, (path) => {
+        await walk(d, async (path) => {
           const overflow = d.obs.horizontalOverflowPx;
+          const picture = overflow > 1 ? await d.session.capture() : undefined;
           seen.push(
             result(d, `No horizontal scrolling at ${MOBILE.width}px on the ${path} page`, overflow > 1 ? [`Content overflows by ${overflow}px`] : [], 'Content fits the viewport', {
               path,
-              shots: [],
+              shots: picture ? [{ caption: `Horizontal overflow at ${MOBILE.width}px on ${path}`, after: picture }] : [],
               failure: 'layout-overflow',
             }),
           );

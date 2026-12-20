@@ -75,7 +75,17 @@ export class RegressionGuard {
     let ignored = false;
     if (this.halted) reason = `run halted: ${this.halted}`;
     else if (LOGOUT_URL.test(url)) reason = 'sign-out is never allowed';
-    else if (!READ_METHODS.has(method)) {
+    else if (READ_METHODS.has(method)) {
+      try {
+        const u = new URL(url);
+        const gql = u.searchParams.get('query');
+        if (gql && /\b(mutation|subscription)\b/.test(gql.replace(/#[^\n]*/g, ''))) {
+          reason = 'GraphQL mutation over GET is refused';
+        }
+      } catch {
+        /* ignore malformed URL */
+      }
+    } else {
       if (this.config.ignoreRequests.some((p) => urlMatches(p, url, this.origin))) {
         reason = 'ignored by configuration';
         ignored = true;
@@ -99,9 +109,10 @@ export class RegressionGuard {
   /** Returns why a control may not be pressed, or null. */
   reviewControl(element: ObservedElement): string | null {
     const name = element.name.trim();
-    // Long names are record text (a row, a card), not a command.
-    if (name.length > 40) return null;
+    // Destructive actions are always refused, regardless of label length.
     if (NEVER.test(name)) return `"${name}" is never pressed by the regression runner.`;
+    // Long names are record text (a row, a card), not a short write command.
+    if (name.length > 40) return null;
     if (!WRITE_LIKE.test(name)) return null;
     const listed = this.config.allowActions.some((a) => a.case === this.caseId && a.name.toLowerCase() === name.toLowerCase());
     if (listed && !this.config.readOnly) return null;

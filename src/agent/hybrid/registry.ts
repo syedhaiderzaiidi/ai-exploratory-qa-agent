@@ -147,7 +147,8 @@ function sameNote(a: Note, b: Note): boolean {
 function groupNotes(notes: Note[]): Note[][] {
   const groups: Note[][] = [];
   for (const note of notes) {
-    const group = groups.find((g) => g.some((other) => sameNote(other, note)));
+    // Complete linkage prevents unrelated observations from chaining together transitively.
+    const group = groups.find((g) => g.every((other) => sameNote(other, note)));
     if (group) group.push(note);
     else groups.push([note]);
   }
@@ -290,7 +291,9 @@ export function buildMetrics(input: {
   const { defects, phases } = input;
   const sum = (k: 'durationMs' | 'inputTokens' | 'outputTokens' | 'costUsd') => phases.reduce((s, p) => s + p[k], 0);
   const by = (...d: Array<Defect['discovery']>) => defects.filter((x) => (x.kind ?? 'defect') === 'defect' && d.includes(x.discovery)).length;
-  const confirmed = defects.filter((d) => d.status === 'confirmed' || d.status === 'confirmed-by-reinvestigation').length;
+  const defectKind = (d: Defect) => (d.kind ?? 'defect') === 'defect';
+  const confirmed = defects.filter((d) => defectKind(d) && (d.status === 'confirmed' || d.status === 'confirmed-by-reinvestigation')).length;
+  const suspected = defects.filter((d) => defectKind(d) && d.status === 'suspected').length;
   const kind = (k: FindingKind) => defects.filter((d) => (d.kind ?? 'defect') === k).length;
   const discrepancies = input.comparisons.filter((c) => c.needsInvestigation).length;
   const resolved = input.investigations.filter((i) => i.status === 'resolved').length;
@@ -306,7 +309,7 @@ export function buildMetrics(input: {
     resolved,
     remaining: Math.max(0, discrepancies - resolved),
     confirmedDefects: confirmed,
-    suspectedDefects: kind('defect') - confirmed,
+    suspectedDefects: suspected,
     accessibilityFindings: kind('accessibility'),
     usabilityFindings: kind('usability'),
     verifiedCriterionCoveragePct: input.criteria ? Math.round((input.independentlyVerified / input.criteria) * 1000) / 10 : 0,

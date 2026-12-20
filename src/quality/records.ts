@@ -72,6 +72,8 @@ export interface DefectRecord {
   foundAt?: string;
   /** Deterministic check or regression test that can run it again. */
   checkId?: string;
+  /** Optional application adapter id when a target-specific adapter was used. */
+  adapterId?: string;
   /** The evidence a person needs to repeat it: steps and at least one picture, and it reproduced. */
   reproducibleEvidence: boolean | null;
   /** What the model asserted, and every check that was run to judge it. Empty where no second check exists. */
@@ -212,6 +214,8 @@ export interface HybridContext {
 export function recordsFromHybrid(report: HybridReport, decisions: Record<string, Decision[]> = {}, ctx: HybridContext = {}): DefectRecord[] {
   const exec: ExecutionRef = { kind: 'hybrid', id: report.id, label: report.label, targetUrl: report.targetUrl, startedAt: report.createdAt };
   const independentIds = new Set(report.sources.filter((s) => s.role !== 'replay' && s.independent).map((s) => s.executionId));
+  // Phase 2 Playwright verification runs under the hybrid execution's own id; earlier saved reports did not add a source entry for it.
+  independentIds.add(report.id);
   const hasSources = report.sources.length > 0;
   const all = [...report.results.ai, ...report.results.deterministic, ...report.results.assisted];
   const out: DefectRecord[] = [];
@@ -274,6 +278,7 @@ export function recordsFromHybrid(report: HybridReport, decisions: Record<string
       decisions: decided,
       foundAt: first,
       checkId: mine.find((r) => r.checkId)?.checkId,
+      adapterId: report.adapterId,
       reproducibleEvidence: null,
       verificationDetail: { original: original.map((r) => ({ assertion: r.assertion, expected: r.expected })), verifiers },
     };

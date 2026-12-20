@@ -131,22 +131,34 @@ export class BrowserSession {
     s.context.setDefaultTimeout(opts.actionTimeoutMs ?? 5_000);
     s.context.setDefaultNavigationTimeout(opts.navigationTimeoutMs ?? 15_000);
     await s.context.route('**/*', async (route) => {
-      const url = route.request().url();
+      const req = route.request();
+      const url = req.url();
       if (s.attended) return route.continue();
-      const navigation = route.request().isNavigationRequest();
-      if (!(navigation ? opts.policy.isRequestAllowed(url) : opts.policy.isResourceAllowed(url))) {
-        s.blockedRequests.push(s.opts.redactor.text(`${route.request().method()} ${trimUrl(url)}`));
-        s.noteRefusal(route.request());
+      const navigation = req.isNavigationRequest();
+      let isMainFrame = false;
+      try {
+        isMainFrame = navigation && req.frame() === s.page.mainFrame();
+      } catch {
+        /* a popup's request may not have an attached frame yet */
+      }
+      const allowed = navigation
+        ? isMainFrame
+          ? url === 'about:blank' || opts.policy.isNavigationAllowed(url)
+          : opts.policy.isDocumentRequestAllowed(url)
+        : opts.policy.isResourceAllowed(url);
+      if (!allowed) {
+        s.blockedRequests.push(s.opts.redactor.text(`${req.method()} ${trimUrl(url)}`));
+        s.noteRefusal(req);
         return route.abort('blockedbyclient');
       }
-      const veto = opts.guard?.({ method: route.request().method(), url, body: route.request().postData() });
+      const veto = opts.guard?.({ method: req.method(), url, body: req.postData() });
       if (veto) {
-        s.blockedRequests.push(s.opts.redactor.text(`${route.request().method()} ${trimUrl(url)} (${veto})`));
-        if (navigation) s.noteRefusal(route.request());
+        s.blockedRequests.push(s.opts.redactor.text(`${req.method()} ${trimUrl(url)} (${veto})`));
+        if (navigation) s.noteRefusal(req);
         return route.abort('blockedbyclient');
       }
-      if (!navigation) return route.continue();
-      // Route handlers do not see redirect hops, so navigations are fetched one hop
+      if (!/^https?:\/\//i.test(url)) return route.continue();
+      // Route handlers do not see redirect hops, so HTTP(S) requests are fetched one hop
       // at a time. A redirect is only passed to the browser if its target is allowed;
       // the browser's follow-up request then passes through this handler again.
       try {
@@ -154,9 +166,14 @@ export class BrowserSession {
         const location = response.headers()['location'];
         if (response.status() >= 300 && response.status() < 400 && location) {
           const next = new URL(location, url).toString();
-          if (!opts.policy.isRequestAllowed(next)) {
+          const nextAllowed = navigation
+            ? isMainFrame
+              ? opts.policy.isNavigationAllowed(next)
+              : opts.policy.isDocumentRequestAllowed(next)
+            : opts.policy.isResourceAllowed(next);
+          if (!nextAllowed) {
             s.blockedRequests.push(s.opts.redactor.text(`redirect to ${trimUrl(next)} refused`));
-            s.noteRefusal(route.request());
+            if (navigation) s.noteRefusal(req);
             return route.abort('blockedbyclient');
           }
         }
@@ -543,36 +560,34 @@ export class BrowserSession {
   /** Name and picture of each item on the page, where the adapter says what an item is. */
   async itemImages(): Promise<Array<{ name: string; src: string }>> {
     const item = this.opts.adapter?.item;
-    if (!item) {
-      const names = this.lastPage.listItems;
-      const heading = names.length ? undefined : this.lastPage.headings[0];
-      return this.page.evaluate(
-        ({ names, heading }) => {
-          const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
-          const main = document.querySelector('main') ?? document.body;
-          if (heading) {
-            const src = main.querySelector('img')?.getAttribute('src');
-            return src ? [{ name: heading, src }] : [];
-          }
-          return names.flatMap((name) => {
-            const title = Array.from(main.querySelectorAll('h2,h3,h4,h5')).find((h) => clean(h.textContent) === name);
-            let box: Element | null | undefined = title;
-            while (box && box !== main && !box.querySelector('img')) box = box.parentElement;
-            const src = box && box !== main ? box.querySelector('img')?.getAttribute('src') : undefined;
-            return src ? [{ name, src }] : [];
-          });
-        },
-        { names, heading },
-      );
-    }
-    return this.page.evaluate(
-      ({ container, name }) =>
-        Array.from(document.querySelectorAll(container)).flatMap((box) => {
-          const src = box.querySelector('img')?.getAttribute('src');
-          return src ? [{ name: (box.querySelector(name)?.textContent ?? '').trim(), src }] : [];
-        }),
-      item,
-    );
+    const raw = !item
+      ? await this.page.evaluate(
+          ({ names, heading }) => {
+            const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+            const main = document.querySelector('main') ?? document.body;
+            if (heading) {
+              const src = main.querySelector('img')?.getAttribute('src');
+              return src ? [{ name: heading, src }] : [];
+            }
+            return names.flatMap((name) => {
+              const title = Array.from(main.querySelectorAll('h2,h3,h4,h5')).find((h) => clean(h.textContent) === name);
+              let box: Element | null | undefined = title;
+              while (box && box !== main && !box.querySelector('img')) box = box.parentElement;
+              const src = box && box !== main ? box.querySelector('img')?.getAttribute('src') : undefined;
+              return src ? [{ name, src }] : [];
+            });
+          },
+          { names: this.lastPage.listItems, heading: this.lastPage.listItems.length ? undefined : this.lastPage.headings[0] },
+        )
+      : await this.page.evaluate(
+          ({ container, name }) =>
+            Array.from(document.querySelectorAll(container)).flatMap((box) => {
+              const src = box.querySelector('img')?.getAttribute('src');
+              return src ? [{ name: (box.querySelector(name)?.textContent ?? '').trim(), src }] : [];
+            }),
+          item,
+        );
+    return raw.map((x) => ({ name: this.opts.redactor.text(x.name), src: this.opts.redactor.text(x.src) }));
   }
 
   elementByRef(ref: string): ObservedElement | undefined {
@@ -709,11 +724,14 @@ export class BrowserSession {
   /** The same masked screenshot, held in memory until it is known to be needed. */
   async capture(fullPage = false): Promise<Buffer | undefined> {
     try {
-      const secrets = [this.opts.credentials?.username, this.opts.credentials?.password].filter(Boolean) as string[];
+      const secrets = [this.opts.credentials?.username, this.opts.credentials?.password].filter((s): s is string => !!s && s.length >= 3);
       await this.page.evaluate((values) => {
-        document.querySelectorAll('input,textarea').forEach((el) => {
-          const v = (el as HTMLInputElement).value;
-          if ((el as HTMLInputElement).type === 'password' || (v && values.includes(v))) el.setAttribute('data-qa-mask', '1');
+        document.querySelectorAll('[data-qa-mask]').forEach((el) => el.removeAttribute('data-qa-mask'));
+        document.querySelectorAll('input,textarea,[contenteditable]').forEach((el) => {
+          const isInput = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
+          const v = isInput ? (el as HTMLInputElement).value : (el.textContent ?? '');
+          const isPwd = el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'password';
+          if (isPwd || (v && values.some((s) => v.includes(s)))) el.setAttribute('data-qa-mask', '1');
         });
       }, secrets);
       return await this.page.screenshot({

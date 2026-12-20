@@ -1,4 +1,4 @@
-# Known limitations (v2.1)
+# Known limitations (v2.2)
 
 ## Evidence and measurement
 
@@ -29,7 +29,7 @@
 ## Scoring and reporting
 
 - **The bundled evaluator** (`src/evaluator/score.ts`) matches confirmed findings by requirement id and check type. A confirmed invariant finding with no check type counts as a false positive there even when it is right. The evaluator was left unchanged so historical scores stay comparable; v2's offline tests assert on finding signatures instead.
-- **The HTML report** has not been extended with the v2 fields. The Markdown report and JSON have them.
+- **The legacy single-run HTML export** (`src/agent/reporting.ts`, `/api/runs/:id/export?format=html`) has not been extended with the v2 fields; the V2.2 HTML, Markdown, JSON and PDF reports (`/api/insights/reports/*`, `src/reports/`) include all V2 and V2.2 fields.
 - **Dedupe** merges by failure signature (rule, path, element, normalised expectation). Two distinct faults that share all four merge; one fault seen on two different paths stays two findings.
 
 ## Runtime

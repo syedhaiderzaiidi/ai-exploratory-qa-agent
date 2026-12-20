@@ -9,6 +9,7 @@ import { RunConfigSchema, type RunConfig, type RunEvent, type RunReport } from '
 import { executeRun, type RunDeps } from '../agent/runner.ts';
 import { RunStore } from '../agent/store.ts';
 import { toHtml, toJson, toMarkdown } from '../agent/reporting.ts';
+import { redactReport } from '../reports/redact.ts';
 import { DeterministicProvider } from '../agent/providers/deterministic.ts';
 import { AnthropicProvider, liveStatus } from '../agent/providers/anthropic.ts';
 import { ledgerFromEnv, type UsageLedger } from '../agent/budget.ts';
@@ -104,8 +105,8 @@ export function createApp(opts: AppOptions) {
   function originAllowed(req: http.IncomingMessage): boolean {
     const origin = req.headers.origin;
     if (!origin) return true; // non-browser clients (curl, tests)
-    const host = req.headers.host;
-    if (origin === `http://${host}`) return true;
+    const host = (req.headers.host ?? '').toLowerCase();
+    if (origin.toLowerCase() === `http://${host}`) return true;
     return (opts.devOrigins ?? []).includes(origin);
   }
 
@@ -187,9 +188,15 @@ export function createApp(opts: AppOptions) {
 
   async function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, urlPath: string) {
     if (!opts.webDir) return json(res, 404, { error: 'Dashboard not built. Run npm run build.' });
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(urlPath);
+    } catch {
+      return json(res, 400, { error: 'Bad path' });
+    }
     const root = path.resolve(opts.webDir);
-    let file = path.resolve(root, `.${decodeURIComponent(urlPath)}`);
-    if (!file.startsWith(root)) return json(res, 400, { error: 'Bad path' });
+    let file = path.resolve(root, `.${decoded}`);
+    if (file !== root && !file.startsWith(`${root}${path.sep}`)) return json(res, 400, { error: 'Bad path' });
     try {
       if ((await stat(file)).isDirectory()) file = path.join(file, 'index.html');
     } catch {
@@ -303,18 +310,24 @@ export function createApp(opts: AppOptions) {
           return;
         }
         if (sub === 'export' && method === 'GET') {
-          const report = run?.report ?? (await store.load(id));
-          if (!report) return json(res, 404, { error: 'Run not found' });
+          const raw = run?.report ?? (await store.load(id));
+          if (!raw) return json(res, 404, { error: 'Run not found' });
           const format = z.enum(['json', 'md', 'html']).safeParse(url.searchParams.get('format') ?? 'json');
           if (!format.success) return json(res, 400, { error: 'format must be json, md or html' });
+          const report = redactReport(raw, [env.TEST_PASSWORD, env.ANTHROPIC_API_KEY, env.SAUCEDEMO_PASSWORD]);
           const name = `qa-report-${id.slice(0, 8)}`;
           if (format.data === 'json') return download(res, `${name}.json`, 'application/json', toJson(report));
           if (format.data === 'md') return download(res, `${name}.md`, 'text/markdown; charset=utf-8', toMarkdown(report));
           const shots: Record<string, string> = {};
+          let used = 0;
+          const budget = 24 * 1024 * 1024;
           const names = report.findings.flatMap((f) => [f.screenshot, ...(f.evidence ?? []).flatMap((e) => [e.before, e.after])]);
           for (const file of new Set(names.filter((x): x is string => !!x))) {
             try {
-              shots[file] = `data:image/png;base64,${(await readFile(store.screenshotPath(id, file))).toString('base64')}`;
+              const bytes = await readFile(store.screenshotPath(id, file));
+              if (used + bytes.length > budget) continue;
+              used += bytes.length;
+              shots[file] = `data:image/png;base64,${bytes.toString('base64')}`;
             } catch {
               /* missing screenshot */
             }

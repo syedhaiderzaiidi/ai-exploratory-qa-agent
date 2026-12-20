@@ -58,7 +58,11 @@ export class DefectsPanel {
   /** The newest execution only, so earlier runs stored in the data folder do not change the counts. */
   async scopeToLatest() {
     const picker = this.page.getByLabel('Scope');
-    await picker.selectOption({ index: 1 });
+    await expect(picker.locator('option')).not.toHaveCount(1);
+    await Promise.all([
+      this.page.waitForResponse((r) => r.url().includes('/api/insights/defects?execution=') && r.status() === 200),
+      picker.selectOption({ index: 1 }),
+    ]);
   }
   rows() {
     return this.page.locator('button.defect-row');

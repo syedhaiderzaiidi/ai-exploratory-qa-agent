@@ -49,13 +49,16 @@ function tables(report: HybridReport, reviews: Review[]): { facts: string[]; tab
   const m = report.metrics;
   const t = report.coverage.totals;
   const accuracy = m.accuracy ? `precision ${fmt(m.accuracy.precision)}, recall ${fmt(m.accuracy.recall)}, F1 ${fmt(m.accuracy.f1)} (${m.accuracy.basis})` : m.accuracyNote;
+  const incomplete = report.notices.filter((n) => n.startsWith('REPORT INCOMPLETE'));
+  const otherNotices = report.notices.filter((n) => !n.startsWith('REPORT INCOMPLETE'));
   return {
     facts: [
+      ...incomplete,
       `Execution: ${report.id} · mode ${report.mode} · ${report.status}${report.stopReason ? ` · ${report.stopReason}` : ''}`,
       `Target: ${report.targetUrl} · account ${report.account.alias} (${report.account.role}) · application version ${report.appVersion}`,
       `Sources: ${report.sources.map((s) => `${s.role} ${s.executionId.slice(0, 8)} (${s.label}${s.independent ? '' : ', not independent'})`).join('; ') || 'none'}`,
       ...accounting(report),
-      ...report.notices,
+      ...otherNotices,
     ],
     tables: [
       {
@@ -150,7 +153,14 @@ const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
 export function hybridToMarkdown(report: HybridReport, reviews: Review[] = []): string {
   const view = tables(report, reviews);
-  const out = [`# Hybrid verification report — ${report.label ?? report.id}`, '', ...view.facts.map((f) => `- ${f}`), ''];
+  const incomplete = report.notices.filter((n) => n.startsWith('REPORT INCOMPLETE'));
+  const out = [
+    ...(incomplete.length ? [...incomplete.map((n) => `> **${n}**`), ''] : []),
+    `# Hybrid verification report — ${report.label ?? report.id}`,
+    '',
+    ...view.facts.filter((f) => !f.startsWith('REPORT INCOMPLETE')).map((f) => `- ${f}`),
+    '',
+  ];
   for (const t of view.tables) {
     out.push(`## ${t.title}`, '');
     if (t.rows.length === 0) out.push(t.empty, '');
@@ -173,7 +183,7 @@ function defectMarkdown(d: ReturnType<typeof reviewedDefects>[number]): string[]
     if (d.steps.length) out.push('**Steps to reproduce**', '', ...d.steps.map((s, i) => `${i + 1}. ${s}`), '');
     out.push(`**Expected.** ${d.expected}`, '', `**Actual.** ${d.actual}`, '');
     if (d.console.length || d.network.length) out.push('```text', ...d.console, ...d.network, '```', '');
-    for (const e of d.evidence) out.push(`![${cell(e.caption)}](${e.store === 'runs' ? '../../runs/' : '../../hybrid/'}${e.executionId}/screenshots/${e.file})`, '');
+    for (const e of d.evidence) out.push(`![${cell(e.caption).replace(/[[\]]/g, '')}](${e.store === 'runs' ? '../../runs/' : '../../hybrid/'}${e.executionId}/screenshots/${e.file})`, '');
   return out;
 }
 
@@ -203,13 +213,15 @@ ${d.evidence
   })
   .join('')}
 </article>`;
+  const incomplete = report.notices.filter((n) => n.startsWith('REPORT INCOMPLETE'));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Hybrid verification report ${esc(report.id)}</title>
 <style>body{font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#172033}
+.incomplete{background:#fde2e1;color:#8a1111;border:1px solid #f5b5b2;border-radius:6px;padding:10px 14px;font-weight:600;margin-bottom:16px}
 table{border-collapse:collapse;width:100%;font-size:.86rem}td,th{border:1px solid #d5dae3;padding:6px 8px;text-align:left;vertical-align:top}.scroll{overflow-x:auto}
 article{border:1px solid #d5dae3;border-radius:8px;padding:12px 16px;margin:16px 0}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px}dt{font-weight:600}dd{margin:0}
 figure{margin:8px 0}img{max-width:100%;border:1px solid #ccd}pre{background:#f3f5f9;padding:8px;overflow:auto}</style></head>
-<body><h1>Hybrid verification report</h1><ul>${view.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+<body>${incomplete.map((n) => `<div class="incomplete" role="alert">${esc(n)}</div>`).join('')}<h1>Hybrid verification report</h1><ul>${view.facts.filter((f) => !f.startsWith('REPORT INCOMPLETE')).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
 ${view.tables.map(table).join('')}
 ${SECTIONS.map(([kind, heading]) => {
   const mine = reviewedDefects(report, reviews).filter((d) => (d.kind ?? 'defect') === kind);

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { BudgetExceededError } from './providers/types.ts';
 
@@ -7,13 +7,15 @@ import { BudgetExceededError } from './providers/types.ts';
  * Application-level spend guard for live provider calls.
  *
  * - Every request reserves an upper-bound cost *before* it is sent.
- * - Reservations and settlements are persisted to disk synchronously, so
- *   spend survives restarts and concurrent runs in this process see each other.
+ * - Reservations and settlements are persisted to disk synchronously under a
+ *   lockfile, so spend survives restarts and concurrent processes see each other.
+ * - A corrupt or unreadable ledger fails closed (never resets spend to $0).
  * - A reservation that never settles (crash, network failure) stays counted
  *   at its full reserved amount (conservative).
  * Limitations: it cannot see spend from other tools or other processes that
- * use the same API key, and it relies on the operator's statement of
- * available funds because the API offers no balance endpoint for normal keys.
+ * use a different ledger file with the same API key, and it relies on the
+ * operator's statement of available funds because the API offers no balance
+ * endpoint for normal keys.
  */
 
 export interface LedgerEntry {
@@ -40,6 +42,9 @@ export interface LedgerLimits {
   verifiedFundsUsd: number;
 }
 
+const LOCK_STALE_MS = 30_000;
+const LOCK_WAIT_MS = 5_000;
+
 export class UsageLedger {
   readonly file: string;
   readonly limits: LedgerLimits;
@@ -51,19 +56,71 @@ export class UsageLedger {
     this.data = this.read();
   }
 
-  private read(): LedgerFile {
-    try {
-      const parsed = JSON.parse(readFileSync(this.file, 'utf8')) as LedgerFile;
-      if (parsed.version === 1 && Array.isArray(parsed.entries)) return parsed;
-    } catch {
-      /* new ledger */
+  private withLock<T>(fn: () => T): T {
+    mkdirSync(path.dirname(this.file), { recursive: true });
+    const lock = `${this.file}.lock`;
+    const deadline = Date.now() + LOCK_WAIT_MS;
+    let fd: number | undefined;
+    while (fd === undefined) {
+      try {
+        fd = openSync(lock, 'wx');
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code !== 'EEXIST') {
+          throw new BudgetExceededError(`Usage ledger lock failed: ${(err as Error).message}`);
+        }
+        try {
+          if (Date.now() - statSync(lock).mtimeMs > LOCK_STALE_MS) {
+            unlinkSync(lock);
+            continue;
+          }
+        } catch {
+          continue;
+        }
+        if (Date.now() >= deadline) {
+          throw new BudgetExceededError('Usage ledger is locked by another process; refusing to risk overspend.');
+        }
+        // Short synchronous pause without spawning a shell.
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 15);
+      }
     }
-    return { version: 1, entries: [] };
+    try {
+      return fn();
+    } finally {
+      try {
+        closeSync(fd);
+      } catch {
+        /* ignore */
+      }
+      try {
+        unlinkSync(lock);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  private read(): LedgerFile {
+    let raw: string;
+    try {
+      raw = readFileSync(this.file, 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return { version: 1, entries: [] };
+      throw new BudgetExceededError(`Usage ledger could not be read (${(err as Error).message}); failing closed.`);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new BudgetExceededError('Usage ledger contains invalid JSON; failing closed to protect spending caps.');
+    }
+    const ledger = parsed as Partial<LedgerFile>;
+    if (ledger && ledger.version === 1 && Array.isArray(ledger.entries)) return ledger as LedgerFile;
+    throw new BudgetExceededError('Usage ledger has an unrecognized format; failing closed to protect spending caps.');
   }
 
   private persist() {
     mkdirSync(path.dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.${process.pid}.tmp`;
+    const tmp = `${this.file}.${process.pid}.${randomUUID()}.tmp`;
     writeFileSync(tmp, JSON.stringify(this.data, null, 2), 'utf8');
     renameSync(tmp, this.file);
   }
@@ -87,49 +144,55 @@ export class UsageLedger {
   /** Reserve before a request. Throws BudgetExceededError if any limit would be crossed. */
   reserve(runId: string, model: string, amountUsd: number, runBudgetUsd: number): LedgerEntry {
     if (!(amountUsd > 0) || !Number.isFinite(amountUsd)) throw new BudgetExceededError('Cost estimate unavailable; refusing the request.');
-    // Re-read so other ledger instances in this process (or a restart) are reflected.
-    this.data = this.read();
-    const runRemaining = runBudgetUsd - this.committedUsd(runId);
-    const allowed = Math.min(runRemaining, this.remainingAggregateUsd());
-    if (amountUsd > allowed + 1e-9) {
-      throw new BudgetExceededError(
-        `Next request needs up to $${amountUsd.toFixed(4)} but only $${Math.max(0, allowed).toFixed(4)} remains (run budget $${runBudgetUsd.toFixed(2)}, aggregate remaining $${this.remainingAggregateUsd().toFixed(2)}).`,
-      );
-    }
-    const entry: LedgerEntry = {
-      id: randomUUID(),
-      runId,
-      at: new Date().toISOString(),
-      model,
-      reservedUsd: amountUsd,
-      actualUsd: null,
-      inputTokens: 0,
-      outputTokens: 0,
-      status: 'reserved',
-    };
-    this.data.entries.push(entry);
-    this.persist();
-    return entry;
+    return this.withLock(() => {
+      // Re-read under lock so other ledger instances or processes are reflected.
+      this.data = this.read();
+      const runRemaining = runBudgetUsd - this.committedUsd(runId);
+      const allowed = Math.min(runRemaining, this.remainingAggregateUsd());
+      if (amountUsd > allowed + 1e-9) {
+        throw new BudgetExceededError(
+          `Next request needs up to $${amountUsd.toFixed(4)} but only $${Math.max(0, allowed).toFixed(4)} remains (run budget $${runBudgetUsd.toFixed(2)}, aggregate remaining $${this.remainingAggregateUsd().toFixed(2)}).`,
+        );
+      }
+      const entry: LedgerEntry = {
+        id: randomUUID(),
+        runId,
+        at: new Date().toISOString(),
+        model,
+        reservedUsd: amountUsd,
+        actualUsd: null,
+        inputTokens: 0,
+        outputTokens: 0,
+        status: 'reserved',
+      };
+      this.data.entries.push(entry);
+      this.persist();
+      return entry;
+    });
   }
 
   settle(id: string, actualUsd: number, inputTokens: number, outputTokens: number) {
-    this.data = this.read();
-    const e = this.data.entries.find((x) => x.id === id);
-    if (!e) return;
-    e.actualUsd = actualUsd;
-    e.inputTokens = inputTokens;
-    e.outputTokens = outputTokens;
-    e.status = 'settled';
-    this.persist();
+    this.withLock(() => {
+      this.data = this.read();
+      const e = this.data.entries.find((x) => x.id === id);
+      if (!e) return;
+      e.actualUsd = actualUsd;
+      e.inputTokens = inputTokens;
+      e.outputTokens = outputTokens;
+      e.status = 'settled';
+      this.persist();
+    });
   }
 
   /** The request outcome is unknown (timeout, dropped connection): keep the full reservation. */
   markUnknown(id: string) {
-    this.data = this.read();
-    const e = this.data.entries.find((x) => x.id === id);
-    if (!e) return;
-    e.status = 'unknown-charged';
-    this.persist();
+    this.withLock(() => {
+      this.data = this.read();
+      const e = this.data.entries.find((x) => x.id === id);
+      if (!e) return;
+      e.status = 'unknown-charged';
+      this.persist();
+    });
   }
 
   entries(): readonly LedgerEntry[] {

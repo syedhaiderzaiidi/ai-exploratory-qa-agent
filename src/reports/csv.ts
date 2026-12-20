@@ -12,10 +12,10 @@ import type { DefectReport } from './model.ts';
 const PRIORITY: Record<string, string> = { P1: 'Highest', P2: 'High', P3: 'Medium', P4: 'Low' };
 const MAX_LABELS = 6;
 
-/** Cells starting with = + - @ tab or CR are executed as formulas by spreadsheets; a leading apostrophe shows them as text. */
+/** Cells starting with = + - @ tab CR or LF (even after leading spaces) are executed as formulas by spreadsheets; a leading apostrophe shows them as text. */
 export function safeCell(value: unknown): string {
   const s = String(value ?? '');
-  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /^[\t\r\n]|^\s*[=+\-@]/.test(s) ? `'${s}` : s;
 }
 
 function quote(s: string): string {

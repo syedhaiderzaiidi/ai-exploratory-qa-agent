@@ -6,6 +6,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { executeHybrid, type HybridDeps, type HybridRequest } from '../agent/hybrid/orchestrator.ts';
 import { hybridToHtml, hybridToJson, hybridToMarkdown } from '../agent/hybrid/report.ts';
+import { redactReport } from '../reports/redact.ts';
 import { reviewedCandidates, reviewedDefects, reviewQueue } from '../agent/hybrid/review.ts';
 import { HybridStore, writeRegressionTest } from '../agent/hybrid/store.ts';
 import { liveStatus } from '../agent/providers/anthropic.ts';
@@ -221,17 +222,28 @@ export function hybridRoutes(opts: HybridRoutesOptions) {
   }
 
   async function exportReport(res: http.ServerResponse, id: string, format: string) {
-    const report = await load(id);
-    if (!report) return json(res, 404, { error: 'Execution not found' });
-    const reviews = await store.reviews(id);
+    const raw = await load(id);
+    if (!raw) return json(res, 404, { error: 'Execution not found' });
+    const secrets = [opts.env.TEST_PASSWORD, opts.env.ANTHROPIC_API_KEY, opts.env.SAUCEDEMO_PASSWORD];
+    const report = redactReport(raw, secrets);
+    const reviews = redactReport(await store.reviews(id), secrets);
     const name = `hybrid-report-${id.slice(0, 8)}`;
     if (format === 'json') return download(res, `${name}.json`, 'application/json', hybridToJson(report, reviews));
     if (format === 'md') return download(res, `${name}.md`, 'text/markdown; charset=utf-8', hybridToMarkdown(report, reviews));
     if (format !== 'html') return json(res, 400, { error: 'format must be json, md or html' });
     const shots: Record<string, string> = {};
+    let used = 0;
+    const budget = 24 * 1024 * 1024;
     for (const ref of report.defects.flatMap((d) => d.evidence)) {
+      const key = `${ref.executionId}/${ref.file}`;
+      if (shots[key]) continue;
       const data = await store.image(ref, opts.runs);
-      if (data) shots[`${ref.executionId}/${ref.file}`] = `data:image/png;base64,${data}`;
+      if (data) {
+        const approxBytes = Math.floor((data.length * 3) / 4);
+        if (used + approxBytes > budget) continue;
+        used += approxBytes;
+        shots[key] = `data:image/png;base64,${data}`;
+      }
     }
     return download(res, `${name}.html`, 'text/html; charset=utf-8', hybridToHtml(report, reviews, shots));
   }

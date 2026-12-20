@@ -318,8 +318,8 @@ export class AnthropicProvider implements AgentProvider {
   private async call(user: { stable?: string; dynamic: string }, tool: { name: string }, toolName: string, signal: AbortSignal, images: ImageAttachment[] = [], systemPrompt?: string) {
     const maxOut = this.opts.maxOutputTokens ?? 4000;
     const system = systemPrompt ?? (this.strategy === 'direct' ? DIRECT_PROMPT : STRUCTURED_PROMPT);
-    // Upper-bound input estimate: ~3 characters per token is pessimistic for English/JSON.
-    const estIn = Math.ceil((system.length + JSON.stringify(tool).length + (user.stable?.length ?? 0) + user.dynamic.length) / 3) + 200 + images.length * IMAGE_TOKENS;
+    // Upper-bound input estimate: ~2 characters per token is conservative even for dense JSON/punctuation/non-ASCII.
+    const estIn = Math.ceil((system.length + JSON.stringify(tool).length + (user.stable?.length ?? 0) + user.dynamic.length) / 2) + 250 + images.length * IMAGE_TOKENS;
     // Prompt caching: tools and system are identical on every call of a run, and so is
     // the requirements/plan block. Each prefix is marked once; only the tail varies.
     const content: Anthropic.ContentBlockParam[] = [
@@ -359,12 +359,20 @@ export class AnthropicProvider implements AgentProvider {
         this.opts.ledger.markUnknown(entry.id);
         throw new ProviderTimeoutError(`Model request failed: ${err.message}`);
       }
-      // The API answered with an error status: no tokens were generated.
-      this.opts.ledger.settle(entry.id, 0, 0, 0);
-      if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-        throw new ProviderUnavailableError('The provider rejected the server API key.');
+      if (err instanceof Anthropic.APIError && err.status !== undefined && err.status >= 400 && err.status < 500) {
+        // Definitive 4xx rejection: the API did not generate tokens.
+        this.opts.ledger.settle(entry.id, 0, 0, 0);
+        if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
+          throw new ProviderUnavailableError('The provider rejected the server API key.');
+        }
+        if (err instanceof Anthropic.RateLimitError) {
+          throw new ProviderTimeoutError(`Provider temporarily unavailable (${err.status}).`);
+        }
+        throw new ProviderUnavailableError(`Provider error ${err.status}: ${err.message}`);
       }
-      if (err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError) {
+      // 5xx or unexpected error: outcome is uncertain, so keep the full reservation counted.
+      this.opts.ledger.markUnknown(entry.id);
+      if (err instanceof Anthropic.InternalServerError) {
         throw new ProviderTimeoutError(`Provider temporarily unavailable (${err.status}).`);
       }
       if (err instanceof Anthropic.APIError) throw new ProviderUnavailableError(`Provider error ${err.status ?? ''}: ${err.message}`);

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/server/app.ts';
 import { createDemoStore } from '../../src/demo-store/server.ts';
@@ -138,5 +139,33 @@ describe('API', () => {
     const res = await fetch(`${api}/api/health`);
     expect(res.headers.get('x-frame-options')).toBe('DENY');
     expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
+  });
+
+  it('rejects malformed static URLs and sibling-prefix path traversal with 400', async () => {
+    const root = tempDir();
+    const webDir = path.join(root, 'web');
+    const siblingDir = path.join(root, 'web-secret');
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    mkdirSync(webDir, { recursive: true });
+    mkdirSync(siblingDir, { recursive: true });
+    writeFileSync(path.join(webDir, 'index.html'), '<h1>ok</h1>');
+    writeFileSync(path.join(siblingDir, 'secret.txt'), 'top-secret');
+    const staticApp = createApp({ dataDir: tempDir(), authorizedTargets: [target], webDir });
+    const url = await staticApp.listen(0);
+    try {
+      const malformed = await fetch(`${url}/%E0%A4%A`);
+      expect(malformed.status).toBe(400);
+      const traversal = await new Promise<number>((resolve, reject) => {
+        const req = http.request(`${url}/..%2Fweb-secret%2Fsecret.txt`, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        req.on('error', reject);
+        req.end();
+      });
+      expect(traversal).toBe(400);
+    } finally {
+      await staticApp.close();
+    }
   });
 });

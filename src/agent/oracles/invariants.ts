@@ -223,7 +223,8 @@ export class InvariantEngine {
     /* Feedback for actions that change something. */
     // Submitting edits that the page then shows as its own values is a response, even if nothing else moved.
     const committed = before.fields.some((f) => f.dirty) && after.fields.filter((f) => f.dirty).length < before.fields.filter((f) => f.dirty).length;
-    if ((intent === 'add' || intent === 'remove' || intent === 'submit' || intent === 'clear') && d.unchanged && !after.busy.length && !committed) {
+    const wasDisabled = before.disabledButtons.some((b) => b && who.startsWith(b));
+    if ((intent === 'add' || intent === 'remove' || intent === 'submit' || intent === 'clear') && d.unchanged && !after.busy.length && !committed && !wasDisabled) {
       mk('no-feedback', {
         category: 'feedback',
         title: `No visible response to "${who}"`,
@@ -235,13 +236,14 @@ export class InvariantEngine {
       });
     }
 
-    /* Busy indicators finish. */
-    if (after.busy.length && waitedMs >= this.opts.loadingLimitMs) {
+    /* Busy indicators finish. Only blame this action for newly appeared busy indicators, not ones already stuck. */
+    const newBusy = after.busy.filter((b) => !before.busy.includes(b));
+    if (newBusy.length && waitedMs >= this.opts.loadingLimitMs) {
       mk('loading-stuck', {
         category: 'loading',
         title: `Loading indicator still visible ${Math.round(waitedMs / 1000)} s after "${who}"`,
         expected: `The action completes within ${Math.round(this.opts.loadingLimitMs / 1000)} s and says so`,
-        actual: `Still showing ${after.busy.slice(0, 2).join(', ')}`,
+        actual: `Still showing ${newBusy.slice(0, 2).join(', ')}`,
         strength: 'strong',
         severity: 'major',
         evidence: [],

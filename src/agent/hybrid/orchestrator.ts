@@ -239,6 +239,9 @@ export async function executeHybrid(id: string, request: HybridRequest, deps: Hy
         // Verification is given the requirements and nothing the explorer did or said.
         const { results, notRun } = await runVerification(requirements, config, verifyOptions(say));
         report.results.deterministic.push(...results);
+        if (results.length && !report.sources.some((s) => s.role === 'deterministic' && s.executionId === id)) {
+          report.sources.push({ role: 'deterministic', executionId: id, label: 'Playwright verification', live: false, independent: true });
+        }
         phase('verification', notRun.length ? 'stopped' : 'completed', since, { note: notRun.length ? `${notRun.length} check(s) were not run.` : `${results.length} result(s)` });
       } catch (err) {
         phase('verification', 'failed', since, { note: (err as Error).message });
@@ -379,6 +382,16 @@ export async function executeHybrid(id: string, request: HybridRequest, deps: Hy
       sweep: false,
     });
     await deps.runs.save(run);
+    if (run.findings.length) {
+      const { suspicions } = resultsFromRun(run, report.criteria, 'assisted', appVersion);
+      report.aiSuspicions.push(...suspicions);
+      report.findingLedger ??= [];
+      for (const f of run.findings) {
+        if (!report.findingLedger.some((e) => e.findingId === f.id)) {
+          report.findingLedger.push({ findingId: f.id, title: f.title, classification: f.classification, actual: f.actualResult, destination: 'missing' });
+        }
+      }
+    }
     return run;
   }
 }
@@ -396,10 +409,10 @@ export function finish(report: HybridReport, truth?: GroundTruth[]): HybridRepor
     investigations: report.investigations,
   });
   if (report.findingLedger) {
-    report.findingLedger = buildLedger(report.findingLedger, report.defects, [...report.results.ai, ...report.results.deterministic]);
+    report.findingLedger = buildLedger(report.findingLedger, report.defects, [...report.results.ai, ...report.results.deterministic, ...report.results.assisted]);
     const lost = report.findingLedger.filter((e) => e.destination === 'missing');
     report.notices = report.notices.filter((n) => !n.startsWith(LOST_NOTICE));
-    if (lost.length) report.notices.push(`${LOST_NOTICE} ${lost.map((e) => `${e.findingId} "${e.title}"`).join('; ')}`);
+    if (lost.length) report.notices.unshift(`${LOST_NOTICE} ${lost.map((e) => `${e.findingId} "${e.title}"`).join('; ')}`);
   }
   report.candidates = buildCandidates({
     defects: report.defects,

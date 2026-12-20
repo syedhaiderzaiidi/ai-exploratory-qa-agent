@@ -47,7 +47,7 @@ const browser = await chromium.launch();
 try {
   await waitUp(`${DASH}/api/health`);
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
-  await page.goto(`${DASH}/`);
+  await page.goto(`${DASH}/#new`);
   await page.getByRole('button', { name: 'Demo store · full (120 steps)' }).click();
   await page.screenshot({ path: path.join(out, '01-new-execution.png') });
 
@@ -55,21 +55,30 @@ try {
   await page.waitForTimeout(1800);
   await page.screenshot({ path: path.join(out, '02-live-execution.png') });
 
-  await page.getByText(/^completed$/).first().waitFor({ timeout: 120_000 });
+  await page.getByText(/^completed$/).first().waitFor({ timeout: 240_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, '03-live-finished.png') });
 
-  await page.getByRole('link', { name: /^Test results/ }).click();
-  await page.waitForTimeout(400);
+  await page.getByRole('link', { name: /^Run details/ }).click();
+  await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, '04-results.png'), fullPage: true });
 
   await page.getByRole('link', { name: /^Defects/ }).click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
+  const cartRow = page.locator('button.defect-row', { hasText: /Cart total/ }).first();
+  if (await cartRow.count()) {
+    await cartRow.click();
+    await page.waitForTimeout(300);
+  }
   await page.screenshot({ path: path.join(out, '05-defects.png') });
 
   await page.getByRole('link', { name: /^Execution history/ }).click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(out, '06-history.png') });
+
+  await page.getByRole('link', { name: /^Hybrid verification/ }).click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(out, '09-hybrid-report.png') });
 
   // Exported HTML bug report for the run.
   const runs = (await (await fetch(`${DASH}/api/runs`)).json()) as Array<{ id: string }>;

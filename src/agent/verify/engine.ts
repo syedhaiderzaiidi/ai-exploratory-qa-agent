@@ -60,7 +60,16 @@ async function attempt(check: Check, ctx: VerifyContext): Promise<Observed[]> {
   ];
   try {
     driver = await Driver.open(ctx);
-    return await check.run(driver);
+    const observed = await check.run(driver);
+    // Guarantee every failing deterministic result carries at least one screenshot for evidence gating.
+    let fallback: Buffer | undefined;
+    for (const o of observed) {
+      if (o.outcome === 'fail' && o.shots.length === 0) {
+        fallback ??= await driver.session.capture();
+        if (fallback) o.shots.push({ caption: driver.steps.at(-1) ?? `Verify ${check.id}`, after: fallback });
+      }
+    }
+    return observed;
   } catch (err) {
     const message = ctx.redactor.text((err as Error).message.split('\n')[0] ?? 'failed');
     // The application does not offer this path at all: nothing to verify, and nothing to report.

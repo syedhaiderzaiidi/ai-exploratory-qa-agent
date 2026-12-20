@@ -1,25 +1,97 @@
-# AI Exploratory QA Agent
+# Syed's Exploratory QA Agent
 
 [![CI](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%E2%89%A5%2024-339933.svg)](.nvmrc)
-[![Status](https://img.shields.io/badge/status-research%20prototype-orange.svg)](#status)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/Node-%E2%89%A5%2024-339933.svg)](.nvmrc)
+[![Deterministic Verdicts](https://img.shields.io/badge/Verdicts-Deterministic%20Oracles-10B981)](ARCHITECTURE.md)
+[![Status](https://img.shields.io/badge/Status-Research%20Prototype%20v2.2-orange.svg)](#status)
 
-An exploratory-testing assistant that reads business requirements, drives a real browser with Playwright, and reports defects **backed by evidence**. A language model proposes what to try; deterministic code decides what passed or failed, replays every failure in a fresh browser session, and checks that every finding the AI recorded reaches the final report.
+An autonomous, evidence-backed **AI Exploratory QA Agent** that reads business requirements, drives a real browser with Playwright, runs deterministic functional, accessibility (`axe-core`), keyboard, and responsive audits, replays every failure in a fresh browser session, and reconciles AI findings against independent Playwright checks.
 
-![Defect dashboard showing a confirmed, reproduced cart-total defect with expected and actual values and a screenshot](docs/screenshots/05-defects.png)
+> **Engineering Principle:** A language model proposes what to try next; **deterministic code oracles, state invariants, `axe-core`, and independent fresh-session Playwright checks issue every pass/fail verdict.** AI confidence is never treated as proof.
+
+---
 
 ## Status
 
-**Research prototype, version 2.2.** It is a local, single-user tool. It has been measured against one external benchmark application and one self-built demo store, with small samples. It is **not production-ready**, does not replace human QA engineers, and has not yet been shown to generalise to applications nobody has tuned it for. See [Known limitations](KNOWN-LIMITATIONS.md) and [Benchmark results](BENCHMARK-RESULTS.md).
+**Research prototype, version 2.2.** It is a local, single-user tool measured against one external benchmark application and one self-built demo store with small samples. It is **not production-ready**, does not replace human QA engineers, and has not yet been shown to generalise to applications nobody has tuned it for. See [Known limitations](KNOWN-LIMITATIONS.md) and [Benchmark results](BENCHMARK-RESULTS.md).
 
-## The problem
+---
 
-Scripted tests only check what someone thought to write down. Asking a language model to "test this site" finds more, but its reports mix real defects with guesses, cannot be reproduced, and cost money every run. This project tries a middle path: let the model explore, but never let it declare a verdict. Evidence and a second, independent run of Playwright checks do that.
+## Dashboard Screenshots
 
-## Quick start (free, no API key)
+Built on the unified dark obsidian-navy control plane shared across **Syed's AI Quality Engineering Suite**, with WCAG 2.0/2.1 AA compliance (`axe-core`) and responsive desktop, tablet, and mobile layouts.
 
-Requires Node.js 24 or later. Chromium (about 400 MB) is downloaded once.
+| Overview & Trust Gates | Defect Management & Evidence |
+|---|---|
+| ![Overview with trust gates, risk-weighted KPIs, severity and coverage charts](docs/v2.2/screenshots/after-overview.png) | ![Defect management showing a confirmed, reproduced cart-total defect with expected/actual values and screenshots](docs/screenshots/05-defects.png) |
+
+| Requirement & Critical Coverage | Hybrid Verification Modes |
+|---|---|
+| ![Coverage analytics showing desktop and critical workflow coverage](docs/v2.2/screenshots/after-coverage.png) | ![Hybrid verification tab showing free vs API-credit execution modes](docs/screenshots/09-hybrid-report.png) |
+
+| Execution History & Comparisons | Cost & Token Analytics |
+|---|---|
+| ![Execution history with filtering, comparison, and trust verdicts](docs/v2.2/screenshots/after-history.png) | ![Cost and token analytics per execution and phase](docs/v2.2/screenshots/after-cost.png) |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  REQ[Business Requirements] --> AI["1. AI Exploration<br/>one typed browser action per turn"]
+  REQ --> PW["2. Playwright Verification<br/>independent checks, fresh sessions"]
+  AI -->|findings, written once| REC[3. Reconciliation]
+  PW -->|results, written once| REC
+  REC -->|disagreements only| INV[4. Bounded Reinvestigation<br/>free replay first]
+  INV --> REG[Defect Registry]
+  REC --> REG
+  REG --> LED{{"5. Accounting Check<br/>recorded = shown + listed + missing"}}
+  LED --> OUT[Dashboard · HTML · MD · JSON · PDF · Jira CSV]
+  POL[Code-Enforced Policy: allow-list, redirects, fail-closed budget] -.-> AI
+  POL -.-> PW
+```
+
+1. **Autonomous exploration.** The model sees a masked, structured page observation and proposes one action from a closed set (`navigate`, `click`, `double_click`, `fill`, `press`, `history`, `set_viewport`, `check`, `suspect`, `note`, `skip`, `finish`). Every action is reviewed in code before execution.
+2. **Independent verification.** Playwright checks built strictly from requirements run in fresh browser sessions without seeing what the AI did. Every failing check captures screenshot evidence for trust-gate verification.
+3. **Reconciliation & bounded reinvestigation.** Agreements settle immediately; disagreements enter a budgeted reinvestigation queue that tries a free deterministic replay before spending on the model.
+4. **Evidence-backed defect registry.** Confirmed defects carry preconditions, verified steps, expected vs actual results, severity, discovery attribution, before/after screenshots, and automated reproduction scripts. Unreproduced failures stay *suspected*.
+5. **Reporting integrity.** Every finding recorded during exploration and reinvestigation is forwarded to the report or accounted for explicitly. Any missing finding triggers a top-level `REPORT INCOMPLETE` banner.
+
+Also included: [guided regression mode](REGRESSION-MODE.md) (attended sign-in with an HTTP/GraphQL write guard), free accessibility and responsive audits on every new page state (`axe-core`, keyboard walk, layout, contrast, target-size rules), and a ground-truth evaluator isolated by [architecture guardrail tests](tests/unit/architecture.test.ts). Details: [ARCHITECTURE.md](ARCHITECTURE.md), [HYBRID-VERIFICATION.md](HYBRID-VERIFICATION.md).
+
+---
+
+## Quality Model & Reporting (V2.2)
+
+Version 2.2 adds a risk-based evaluation layer for the agent itself ([QUALITY.md](QUALITY.md)):
+
+- **Risk-weighted evaluation:** Configurable severity weights (Critical 10, High 5, Medium 2, Low 1), risk-weighted detection, weighted precision, incorrect passes on critical workflows, duplicates, and cost per *accepted* defect alongside original V2.1 recall/precision.
+- **Benchmark vs live metrics kept strictly apart:** On unfamiliar apps without a known defect list, recall and missed-defect counts are never computed; the UI renders *Unavailable* instead of zero.
+- **Trust gates (`Passed`, `Failed`, `Inconclusive`, `Not applicable`):** Any failed critical gate blocks an overall pass regardless of aggregate score. Every verdict carries an explicit notice that **agent reliability is not release approval**.
+- **Defect lifecycle:** Derived from immutable evidence plus append-only human review logs (`reviews.jsonl`): *AI-discovered*, *Deterministically discovered*, *Reproduced and verified*, *Awaiting human review*, *Human-accepted*, *Rejected*, *Duplicate*, *Inconclusive*.
+- **6 export formats:** Defect, full-execution, and executive reports in **HTML, Markdown, JSON, and PDF**, plus **Jira-compatible CSV** (with formula-injection neutralization) and runnable Playwright reproduction scripts.
+- **Offline replay:** `node scripts/replay-offline.ts` re-scores stored runs with zero browser launch, zero model calls, and zero spend. Replays are labelled and never count as new discoveries.
+
+---
+
+## Safety & Spend Guardrails
+
+- **Origin & redirect allow-list enforced in code:** Only operator-authorized origins (`AUTHORIZED_TARGETS`) can be visited. Hop-by-hop redirect inspection runs on both document navigations and HTTP(S) sub-resources; `data:`/`blob:` document navigations, off-scope path prefixes, pop-ups, service workers, and unauthorized WebSockets are blocked. **Only test applications you own or have written permission to test.**
+- **No shell or filesystem access for the model:** Only typed browser actions. Destructive controls (including keyboard activation and long labels) and form submissions (`Enter` and submit buttons) can be refused per run.
+- **Untrusted page boundary:** Page text is wrapped as untrusted data (`<untrusted_page_observation>`) and tested against planted prompt-injection strings.
+- **End-to-end credential redaction:** Real credentials exist only in server memory and are injected via `{{username}}`/`{{password}}` placeholders inside the executor. Passwords and substring/contenteditable matches are masked in screenshots, and `Redactor` masks raw, URL-encoded, and base64 secrets plus API keys, `Bearer`/`Basic` headers, `Cookie` headers, JWTs, and sensitive query parameters across logs and every export route.
+- **Loopback-only API:** Binds to `127.0.0.1`, enforces `Host` (421) and `Origin` (403) checks, JSON-only writes (415), 256 KB body limits (413), strict CSP, and path-traversal guards.
+- **Fail-closed spend ledger:** Live mode is off by default and requires `LIVE_MODE_ENABLED=1`, `ANTHROPIC_API_KEY`, `LIVE_VERIFIED_FUNDS_USD`, `LIVE_AGGREGATE_CAP_USD`, and a positive run budget. Worst-case cost is reserved before every call under a lockfile; corrupt ledgers fail closed instead of resetting spend, 5xx/timeout calls stay counted as `unknown-charged`, and a blocked live run is never silently replaced by the deterministic harness.
+
+See [SECURITY.md](SECURITY.md) and [COST-OPTIMIZATION.md](COST-OPTIMIZATION.md).
+
+---
+
+## Quick Start (Free, No API Key)
+
+Requires **Node.js 24+** (`.nvmrc` uses Node 26). Chromium (~400 MB) downloads once.
 
 ```bash
 git clone https://github.com/syedhaiderzaiidi/ai-exploratory-qa-agent.git
@@ -30,138 +102,90 @@ npm run build
 npm start
 ```
 
-Open <http://127.0.0.1:4300>, choose **Demo store · full (120 steps)** and press **Start test execution**. The built-in rule-based harness (labelled "no AI", $0) tests a small demo shop that has seven seeded defects. When it finishes, open **Defects** for reproduced findings with screenshots, or export a Markdown, JSON or HTML report. An unedited sample is in [docs/sample-bug-report.md](docs/sample-bug-report.md).
+Open <http://127.0.0.1:4300>, select **New test execution → Demo store · full (120 steps)**, and press **Start test execution**. The built-in deterministic harness (`$0`, no AI) exercises the bundled demo store (7 seeded defects), replays failures, and populates **Overview**, **Defects**, **Coverage**, **Cost analytics**, and **Execution history**. An unedited sample report is in [docs/sample-bug-report.md](docs/sample-bug-report.md).
 
-To try the Playwright verification and reconciliation without an API key, serve the store with its defects on (`DEMO_DEFECTS=all npm start`) and, in a second terminal, run the checks with the demo store's test account (the store's own, not a real one):
+To run independent Playwright verification without an API key, start the store with defects enabled (`DEMO_DEFECTS=all npm start`) and run in a second terminal:
 
 ```bash
 TEST_USERNAME=shopper TEST_PASSWORD=demo-pass-123 npm run hybrid -- verify --target http://127.0.0.1:4310 --requirements docs/demo-store-requirements.md
 ```
 
-The **Hybrid verification** tab shows each mode and whether it can spend API credit.
-
-![Hybrid verification tab listing the execution modes, with a badge saying which ones can consume API credit](docs/screenshots/09-hybrid-report.png)
-
-Platform notes and troubleshooting are in [INSTALLATION.md](INSTALLATION.md).
-
-## How it works
-
-```mermaid
-flowchart LR
-  REQ[Requirements] --> AI["1. AI exploration<br/>proposes one typed action at a time"]
-  REQ --> PW["2. Playwright verification<br/>independent checks, fresh sessions"]
-  AI -->|findings, written once| REC[3. Reconciliation]
-  PW -->|results, written once| REC
-  REC -->|disagreements only| INV[4. Bounded reinvestigation<br/>free replay first]
-  INV --> REG[Defect registry]
-  REC --> REG
-  REG --> LED{{"5. Accounting check<br/>recorded = shown + listed + missing"}}
-  LED --> OUT[Dashboard · Markdown · HTML · JSON]
-  POL[Policy: allow-list, no destructive actions] -.-> AI
-  POL -.-> PW
-```
-
-1. **Autonomous exploration.** The model sees a masked, structured view of the page and proposes one action from a closed set (click, fill, press, navigate, check, suspect, note). Every action is reviewed by code before it runs.
-2. **Independent verification.** Playwright checks built from the same requirements run without seeing anything the AI did.
-3. **Reconciliation.** Agreement is settled. Disagreement goes to a bounded reinvestigation that tries a free replay before spending on the model.
-4. **Evidence-based reporting.** Each defect states expected and actual results, steps, severity, how it was discovered and validated, and a screenshot. Failures that do not reproduce stay *suspected*.
-5. **Reporting integrity.** Every finding the AI recorded is forwarded to the report or explained. The report states how many were recorded, shown and missing, and starts with `REPORT INCOMPLETE` if one is lost. This was added after a benchmark showed an earlier report silently dropping findings; see [the journey](#benchmark-and-engineering-journey).
-
-Also included: [guided regression mode](REGRESSION-MODE.md) (replays a written case list with attended sign-in and a write guard), free accessibility and responsive audits on every new page state (axe-core, a keyboard walk, layout, contrast and target-size rules at desktop and phone widths), and a separate evaluator that scores the agent against hidden ground truth. Details: [ARCHITECTURE.md](ARCHITECTURE.md), [HYBRID-VERIFICATION.md](HYBRID-VERIFICATION.md).
-
-## Quality model and dashboard (V2.2)
-
-Version 2.2 adds a risk-based way to judge the agent itself. See [QUALITY.md](QUALITY.md).
-
-- **Risk-weighted evaluation.** Severity weights (Critical 10, High 5, Medium 2, Low 1; configurable), risk-weighted detection, weighted precision, incorrect passes on critical workflows, duplicates, cost per *accepted* defect. The original recall and precision figures are kept.
-- **Benchmark metrics are kept apart from live metrics.** For an application without a known defect list, recall and "missed defects" are not calculated; the dashboard says *Unavailable* instead.
-- **Trust gates** (Passed, Failed, Inconclusive, Not applicable). A failed critical gate prevents an overall pass whatever the scores. The verdict describes the agent's reliability, **not whether an application can be released**.
-- **Defect lifecycle.** AI-discovered, deterministically discovered, reproduced and verified, awaiting review, human-accepted, rejected, duplicate, inconclusive. AI confidence is never treated as proof.
-- **Dashboard.** Overview, execution history with comparison and trends, defect management, coverage and cost analytics.
-- **Reports.** Defect, full-execution and executive reports as HTML, Markdown, JSON and PDF, plus a Jira-compatible CSV, with reproduction scripts and credential redaction.
-- **Offline replay** of stored results (`node scripts/replay-offline.ts`), with no model call and no cost. A replay is labelled and never counts as a new discovery.
-
-![Overview of one execution: trust gates, risk-weighted figures, severity and coverage charts](docs/v2.2/screenshots/after-overview.png)
-
-## Safety
-
-- **Authorization is enforced in code.** The agent can only visit origins on an allow-list (the local demo store by default). Redirects, sub-requests, new tabs and WebSockets outside it are blocked. **Only test applications you own or have written permission to test.**
-- No shell or file access: only typed browser actions. Destructive controls and form submission can be refused per run.
-- Page content is treated as untrusted data; tests include a planted prompt-injection string.
-- Credentials are placeholders before any model sees page data and are masked in screenshots and reports.
-- The server binds to loopback, checks `Host` and `Origin`, and has no user accounts. Do not expose it to a network.
-- Live AI is off by default and needs an explicit key, verified funds, a per-run budget and a lifetime cap. A blocked live run is never silently replaced by the harness.
-
-See [SECURITY.md](SECURITY.md).
-
-## Cost and tokens
-
-Live runs are metered: the worst case is reserved before each request, spend is written to a local ledger, and a run stops at its budget. Prompt caching, compact observations, repeat refusal and a gate that settles Playwright-reproduced failures without AI cut input tokens by about 54% in an offline measurement ([COST-OPTIMIZATION.md](COST-OPTIMIZATION.md)). In the Ponto benchmark below, one hybrid execution cost about $1.46 and took about 22 minutes.
-
-## Optional: live Claude
+### Optional: Live Claude Mode
 
 ```bash
-cp .env.example .env     # then set LIVE_MODE_ENABLED=1, ANTHROPIC_API_KEY, LIVE_VERIFIED_FUNDS_USD
-npm run live:check       # reports what is blocking live mode, without spending anything
+cp .env.example .env     # set LIVE_MODE_ENABLED=1, ANTHROPIC_API_KEY, LIVE_VERIFIED_FUNDS_USD, LIVE_AGGREGATE_CAP_USD
+npm run live:check       # verifies readiness and remaining cap without spending anything
 ```
 
-Live runs spend your own Anthropic credits. Read the safety section first, and start with a small budget.
+Platform notes and Windows troubleshooting are in [INSTALLATION.md](INSTALLATION.md).
 
-## Benchmark and engineering journey
+---
 
-The agent was measured on **Ponto Coffee**, a 40-defect benchmark application published by [Rodrigo Nobrega](https://github.com/rodrinobrega/agent-qa-experiment), who also published three prompt-only baselines. This repository does **not** include that application, its defect list or its results.
+## Benchmark & Engineering Journey
+
+The agent was evaluated on **Ponto Coffee**, a 40-defect external benchmark application published by [Rodrigo Nobrega](https://github.com/rodrinobrega/agent-qa-experiment) with three prompt-only baselines. This repository does **not** include that application, its defect list, or its raw results.
 
 | Stage | Average score (of 40) | Cost per run | What changed |
 |---|---|---|---|
-| V1 (hybrid, two runs) | 12.5 | $3.44 | First hybrid execution, scored against the answer key afterwards |
-| V2.1 report as delivered (three runs) | 17.7 | $1.46 | Evidence-based oracles, audits, cheaper runs; but the report dropped findings |
-| V2.1 after the reporting correction | **26.2** (65.4%) | $1.46 | Same runs, rebuilt offline: all 125 recorded AI observations accounted for |
+| V1 (hybrid, two runs) | 12.5 | \$3.44 | First hybrid execution, scored against the answer key afterwards |
+| V2.1 report as delivered (three runs) | 17.7 | \$1.46 | Evidence-based oracles, audits, cheaper runs; report silently dropped findings |
+| V2.1 after reporting correction | **26.2** (65.4%) | \$1.46 | Same runs rebuilt offline: all 125 recorded AI observations accounted for |
+| V2.2 live runs (120-step cap, two runs) | **29.3** (30.0 / 28.5) | \$2.77 | Higher step allowance (96–119 steps used); scored against the known key |
 
-Score = fully detected defects + 0.5 × partly detected. For the corrected report: 73.8% combined weighted detection across the three runs, about 94% weighted precision and about 77% weighted F1, 22.2 minutes per run. Average cost per run is about 57% lower than V1.
+**Read these numbers honestly:**
 
-**Read these numbers carefully.**
+- **Retrospective, not blind:** The model never saw the answer key during any execution, but lessons from scoring V1 shaped V2/V2.1 detectors. Without post-V1 detectors, the same reports score ~16/40.
+- **Small samples & unestablished generalisation:** Three V2.1 runs (replayed offline for 26.2) and two V2.2 live runs. Independent generalisation to an unfamiliar application has not yet been shown.
+- **Critical defects remain the weak spot:** Neither of the two Critical seeded defects was found in full in any run.
+- **Prompt-only baseline comparison:** In the researcher's runs (different model and setup), a plain checklist prompt averaged 30.3 in ~3.5 minutes for ~\$0.81 — ahead of this agent. This project prioritizes structured, reproducible, auditable verification rather than claiming superiority over prompts or human testers.
 
-- It is a **retrospective** benchmark. The model never had access to the answer key during any execution, but lessons from scoring V1 shaped V2 and V2.1, and some detectors resemble seeded defects. Without the detectors added after V1 the same reports score about 16.
-- The reporting correction was evaluated by **offline replay** of the three recorded runs; the agent did not find more defects, the report stopped hiding them.
-- The sample is small (three runs). **Independent generalisation has not been established.**
-- Detection score is not overall accuracy.
-- **Critical defects remain the weak spot**: neither of the two was found fully in any run.
-- Published comparisons used other models and set-ups: on the same scoring, the researcher's plain checklist prompt averaged 30.3 in about 3.5 minutes for about $0.81, ahead of this agent. This is a tool for structured, auditable reports, not a claim of superiority over prompts or people.
+Full tables, demo-store results (27 deterministic runs at 100% precision/recall; live Claude runs at 85.7% recall / 100% precision), and offline replay tables: [BENCHMARK-RESULTS.md](BENCHMARK-RESULTS.md).
 
-Full tables, limits and the demo-store benchmark: [BENCHMARK-RESULTS.md](BENCHMARK-RESULTS.md).
+---
 
-## Testing
+## Testing & Verification
 
-| Layer | Tool | Scope |
+| Layer | Tool | Coverage |
 |---|---|---|
-| Unit | Vitest | Oracles, invariants, money maths, audits, policy, redaction, reporting integrity |
-| Integration | Vitest + Chromium | Faulty and correct lab pages through the real runner |
-| API | Vitest | Routes, validation, host and origin checks, blocked live mode |
-| End to end | Playwright + axe-core | Dashboard flows, keyboard access, accessibility scans |
+| Unit | Vitest | 27 files · **379 tests** (oracles, invariants, money math, audits, policy, redaction, fail-closed budget ledger, quality engine, reports, architecture boundaries) |
+| API | Vitest | 4 files · **34 tests** (routes, Zod validation, `Host`/`Origin`/path-traversal guards, blocked live mode, PDF/HTML/MD/JSON/CSV exports) |
+| Integration | Vitest + Chromium | 8 files · **61 tests** (faulty & clean lab pages, independent verification, hybrid reconciliation, reinvestigation, guided regression) |
+| End-to-End | Playwright + `axe-core` | 3 specs · **37 tests** (full dashboard workflows, 0 serious/critical WCAG 2.0/2.1 AA violations across all views, 0px overflow at 375px phone and 820px tablet) |
 
 ```bash
 npm run lint && npm run typecheck
 npm test                           # unit + integration + API
 npm run build && npm run test:e2e
-node scripts/replay-offline.ts     # re-score stored benchmark results, offline
+node scripts/replay-offline.ts     # re-score stored benchmark results offline
 npm run bench -- --quick --repeats 1
 npm run scan:secrets
 ```
 
-CI runs all of this with live mode off and no API key.
+CI runs the full verification suite with live mode disabled and no API key.
 
-## Known limitations and roadmap
+---
 
-Short version: small samples, one external benchmark that is no longer blind, a local single-user tool, English-only pages, accessibility limited to axe-core and a keyboard walk. Details in [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md); planned work in [ROADMAP.md](ROADMAP.md).
+## Companion Project — Full-Stack AI Quality Engineering Suite
 
-## Contributing
+This repository pairs with **Syed's API Quality & Perf Agent** (Python + Google ADK + Schemathesis + Grafana `k6` + `oasdiff` + Playwright API) using the same dark obsidian-navy dashboard design and deterministic-verdict philosophy:
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+| Layer | Agent | Focus |
+|---|---|---|
+| **Frontend / Browser Exploratory QA** | **Syed's Exploratory QA Agent** *(this repo)* | Autonomous browser exploration, deterministic state/money/layout oracles, `axe-core` accessibility & keyboard audits, fresh-session replay, hybrid Playwright reconciliation, and risk-weighted trust gates. |
+| **Backend & API Quality / Performance** | **Syed's API Quality & Perf Agent** | OpenAPI discovery, OWASP API security, contract fuzzing (`Schemathesis`), load/spike/stress (`Grafana k6`), breaking-change & parity testing (`oasdiff`), OpenTelemetry span correlation, Zero-AI Playwright API regressions, and Universal MCP Server. |
 
-## Author and acknowledgements
+---
 
-Created by **Syed Haider Zaidi**: QA strategy, architecture decisions, benchmark design and evaluation. The code was written with substantial help from Claude (Anthropic) under that direction; every claim above was checked against recorded runs and tests. The Ponto Coffee benchmark and baseline prompts are by Rodrigo Nobrega ([agent-qa-experiment](https://github.com/rodrinobrega/agent-qa-experiment)); the demo store and SauceDemo are used as test targets only.
+## Known Limitations, Roadmap & Contributing
 
-Commit hashes and tags mentioned in the benchmark documents refer to the author's private development history, which is not part of this repository.
+Short summary: small samples, one non-blind external benchmark, local single-user architecture, English-only heuristics, and emulated mobile viewports. Full details: [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md) and [ROADMAP.md](ROADMAP.md). Issues and pull requests are welcome ([CONTRIBUTING.md](CONTRIBUTING.md)); report vulnerabilities privately per [SECURITY.md](SECURITY.md).
+
+---
+
+## Author & Acknowledgements
+
+Created by **Syed Haider Zaidi** — QA strategy, architecture decisions, benchmark design, and evaluation, built with substantial AI coding assistance and verified against recorded runs and automated tests. The Ponto Coffee benchmark and prompt-only baselines are by Rodrigo Nobrega ([agent-qa-experiment](https://github.com/rodrinobrega/agent-qa-experiment)); the bundled demo store and SauceDemo are used as test targets only.
+
+Commit hashes and tags mentioned in benchmark documents refer to private development history not included in public releases.
 
 Licensed under the [MIT License](LICENSE).

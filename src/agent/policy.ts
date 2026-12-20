@@ -62,8 +62,20 @@ export class TargetPolicy {
     }
   }
 
+  /** A document or iframe navigation: refuses data:/blob: URLs and off-origin hosts. */
+  isDocumentRequestAllowed(url: string): boolean {
+    if (url === 'about:blank') return true;
+    if (url.startsWith('data:') || url.startsWith('blob:')) return false;
+    try {
+      return new URL(url).origin === this.origin;
+    } catch {
+      return false;
+    }
+  }
+
   /** A page the agent may navigate to (origin plus optional path scope). */
   isNavigationAllowed(url: string): boolean {
+    if (url.startsWith('data:') || url.startsWith('blob:')) return false;
     let u: URL;
     try {
       u = new URL(url, this.origin);
@@ -72,7 +84,10 @@ export class TargetPolicy {
     }
     if (u.origin !== this.origin) return false;
     if (this.pathPrefixes.length === 0) return true;
-    return this.pathPrefixes.some((p) => u.pathname.startsWith(p));
+    return this.pathPrefixes.some((p) => {
+      const normalized = p.endsWith('/') && p.length > 1 ? p.slice(0, -1) : p;
+      return normalized === '/' || u.pathname === normalized || u.pathname.startsWith(`${normalized}/`);
+    });
   }
 
   resolve(url: string): string {
@@ -124,6 +139,15 @@ export function reviewAction(
         if (!policy.allowFormSubmission && SUBMITS.test(element.name)) {
           return { allowed: false, reason: 'Form submission is disabled in this run scope.' };
         }
+      }
+      return { allowed: true };
+    }
+    case 'press': {
+      if (action.key === 'Enter' && !policy.allowFormSubmission) {
+        return { allowed: false, reason: 'Form submission is disabled in this run scope.' };
+      }
+      if (!isLocalDemo && element && (action.key === 'Enter' || action.key === 'Space') && DESTRUCTIVE.test(element.name)) {
+        return { allowed: false, reason: `Potentially destructive control "${element.name}" refused on a non-sandbox target.` };
       }
       return { allowed: true };
     }

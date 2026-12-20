@@ -33,7 +33,18 @@ const STATE_TONE: Record<(typeof LIFECYCLE_STATES)[number], Tone> = {
 const COUNT_GATES = new Set(['critical-incorrect-passes', 'evidence-reproducible']);
 const measured = (g: Gate) => (g.measured === null ? 'Unavailable' : COUNT_GATES.has(g.id) ? String(g.measured) : pct(g.measured));
 
-export function OverviewView({ overview, error, selectedKey, onSelect, go }: { overview: InsightsOverview | null; error: string | null; selectedKey: string | null; onSelect: (key: string) => void; go: (view: string) => void }) {
+const KPI_ICONS = {
+  target: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" /></svg>,
+  activity: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></svg>,
+  shield: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" /></svg>,
+  check: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><polyline points="9 12 11.5 14.5 16 9.5" /></svg>,
+  alert: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>,
+  cpu: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /></svg>,
+  clock: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" /></svg>,
+  refresh: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></svg>,
+};
+
+export function OverviewView({ overview, error, selectedKey, onSelect, onRefresh, go }: { overview: InsightsOverview | null; error: string | null; selectedKey: string | null; onSelect: (key: string) => void; onRefresh?: () => void; go: (view: string) => void }) {
   const detail = useAsync<ExecutionDetail>(() => api.insightExecution(selectedKey!), selectedKey);
   if (error) return <StateMessage kind="error" title="Could not load the overview">{error}</StateMessage>;
   if (!overview) return <StateMessage kind="loading" title="Loading overview…" />;
@@ -57,6 +68,7 @@ export function OverviewView({ overview, error, selectedKey, onSelect, go }: { o
         </div>
         <div className="head-actions">
           <ExecutionPicker executions={overview.executions} value={selectedKey} onChange={onSelect} />
+          {onRefresh ? <button type="button" className="ghost" onClick={onRefresh}>{KPI_ICONS.refresh} Refresh</button> : null}
           {a ? <ExportMenu executionKey={a.summary.key} kinds={['executive', 'execution', 'jira']} label="Reports" /> : null}
         </div>
       </div>
@@ -126,21 +138,21 @@ function OverviewBody({ a, overview, go }: { a: ExecutionDetail; overview: Insig
       <div className="kpis">
         {b ? (
           <>
-            <Kpi label="Risk-weighted detection" value={pct(b.detection.riskWeighted.value)} sub={`${b.detection.riskWeighted.earned} of ${b.detection.riskWeighted.possible} severity points`} />
-            <Kpi label="Weighted precision" value={pct(b.precision.weighted.value)} sub={`Unweighted ${pct(b.precision.overall)}`} />
+            <Kpi label="Risk-weighted detection" value={pct(b.detection.riskWeighted.value)} sub={`${b.detection.riskWeighted.earned} of ${b.detection.riskWeighted.possible} severity points`} tone="info" icon={KPI_ICONS.target} />
+            <Kpi label="Weighted precision" value={pct(b.precision.weighted.value)} sub={`Unweighted ${pct(b.precision.overall)}`} tone="good" icon={KPI_ICONS.check} />
           </>
         ) : (
           <>
-            <Kpi label="Risk-weighted findings" value={String(l.accepted.riskWeightedFindings)} sub="Accepted defects, weighted by severity" hint="What was found, not what exists" />
-            <Kpi label="Reviewer acceptance" value={pct(l.reviewerAcceptance)} sub={`${l.reviewerAcceptance.numerator} of ${l.reviewerAcceptance.denominator} reviewed`} />
+            <Kpi label="Risk-weighted findings" value={String(l.accepted.riskWeightedFindings)} sub="Accepted defects, weighted by severity" hint="What was found, not what exists" tone="info" icon={KPI_ICONS.target} />
+            <Kpi label="Reviewer acceptance" value={pct(l.reviewerAcceptance)} sub={`${l.reviewerAcceptance.numerator} of ${l.reviewerAcceptance.denominator} reviewed`} tone="good" icon={KPI_ICONS.check} />
           </>
         )}
-        <Kpi label="Critical workflow coverage" value={pct(cov.critical.covered)} sub={`${cov.critical.covered.numerator} of ${cov.critical.covered.denominator} critical requirements`} />
-        <Kpi label="Accepted defects" value={String(l.accepted.defects)} sub={`${l.accepted.humanAccepted} human-accepted · ${l.accepted.verified} verified`} />
-        <Kpi label="Awaiting review" value={String(l.findings.byState['awaiting-review'])} tone={l.findings.byState['awaiting-review'] ? 'warn' : undefined} />
-        <Kpi label="Cost" value={usd(s.usage.costUsd)} sub={`${int(s.usage.calls)} model calls`} />
-        <Kpi label="Cost per accepted defect" value={usd(l.costPerAcceptedDefectUsd)} sub={l.costPerAcceptedDefectUsd === null ? 'Needs a person to accept one' : undefined} />
-        <Kpi label="Duration" value={duration(s.durationMs)} />
+        <Kpi label="Critical workflow coverage" value={pct(cov.critical.covered)} sub={`${cov.critical.covered.numerator} of ${cov.critical.covered.denominator} critical requirements`} tone="info" icon={KPI_ICONS.activity} />
+        <Kpi label="Accepted defects" value={String(l.accepted.defects)} sub={`${l.accepted.humanAccepted} human-accepted · ${l.accepted.verified} verified`} tone={l.accepted.defects > 0 ? 'bad' : 'good'} icon={KPI_ICONS.shield} />
+        <Kpi label="Awaiting review" value={String(l.findings.byState['awaiting-review'])} tone={l.findings.byState['awaiting-review'] ? 'warn' : undefined} icon={KPI_ICONS.alert} />
+        <Kpi label="Cost" value={usd(s.usage.costUsd)} sub={`${int(s.usage.calls)} model calls`} tone="good" icon={KPI_ICONS.cpu} />
+        <Kpi label="Cost per accepted defect" value={usd(l.costPerAcceptedDefectUsd)} sub={l.costPerAcceptedDefectUsd === null ? 'Needs a person to accept one' : undefined} tone="purple" icon={KPI_ICONS.cpu} />
+        <Kpi label="Duration" value={duration(s.durationMs)} icon={KPI_ICONS.clock} />
       </div>
 
       <div className="two-up">

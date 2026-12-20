@@ -37,7 +37,7 @@ A gate has a threshold, a critical flag and a result: **Passed**, **Failed**, **
 | Reproducible evidence on accepted defects | every accepted defect | yes |
 
 * A failed critical gate gives an overall **Failed**, whatever the other scores. No aggregate can offset it.
-* A gate whose input does not exist (no known defect list, nothing accepted yet) is **Not applicable**, not passed and not failed. An overall **Passed** needs every critical gate to have passed.
+* A gate whose input does not exist (no known defect list, nothing accepted yet) is **Not applicable**, not passed and not failed. An overall **Passed** needs every applicable critical gate to have passed (missing ground truth leaves the verdict **Inconclusive**).
 * **The verdict describes the agent's reliability on the evidence listed. It is not release approval.** The notice is attached to every verdict, in the API, the dashboard and every report.
 
 Operators tune weights, thresholds, critical categories and requirement ids in `<DATA_DIR>/quality.config.json` (or `QUALITY_CONFIG`). The file is validated on load; invalid values are rejected. It is not editable from the dashboard, so a tester cannot loosen the gates from the page that reports them.

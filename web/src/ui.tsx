@@ -11,11 +11,14 @@ export function Unavailable({ why }: { why?: string }) {
   return <span className="unavailable" title={why}>{UNAVAILABLE}</span>;
 }
 
-export function Kpi({ label, value, sub, tone, unavailable, hint }: { label: string; value: string; sub?: ReactNode; tone?: Tone; unavailable?: boolean; hint?: string }) {
+export function Kpi({ label, value, sub, tone, unavailable, hint, icon }: { label: string; value: string; sub?: ReactNode; tone?: Tone; unavailable?: boolean; hint?: string; icon?: ReactNode }) {
   const missing = unavailable ?? value === UNAVAILABLE;
   return (
     <div className={`kpi ${tone ? `tone-${tone}` : ''}`}>
-      <span className="kpi-label">{label}</span>
+      <div className="kpi-top">
+        <span className="kpi-label">{label}</span>
+        {icon ? <span className="kpi-icon" aria-hidden="true">{icon}</span> : null}
+      </div>
       <span className={`kpi-value ${missing ? 'is-missing' : ''}`}>{value}</span>
       {sub ? <span className="kpi-sub">{sub}</span> : null}
       {hint ? <span className="kpi-hint">{hint}</span> : null}

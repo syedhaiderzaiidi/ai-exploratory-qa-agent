@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { RunReportSchema, type RunReport } from '../shared/schemas.ts';
@@ -5,6 +6,7 @@ import { RunReportSchema, type RunReport } from '../shared/schemas.ts';
 /** Local JSON persistence: data/runs/<id>/report.json plus screenshots. */
 export class RunStore {
   readonly root: string;
+  private readonly saveQueue = new Map<string, Promise<void>>();
   constructor(root: string) {
     this.root = root;
   }
@@ -18,12 +20,21 @@ export class RunStore {
     return path.join(this.runDir(id), 'screenshots');
   }
 
-  async save(report: RunReport): Promise<void> {
-    const dir = this.runDir(report.id);
-    await mkdir(dir, { recursive: true });
-    const tmp = path.join(dir, `report.json.${process.pid}.tmp`);
-    await writeFile(tmp, JSON.stringify(report, null, 2), 'utf8');
-    await rename(tmp, path.join(dir, 'report.json'));
+  save(report: RunReport): Promise<void> {
+    const prev = this.saveQueue.get(report.id) ?? Promise.resolve();
+    const run = async () => {
+      const dir = this.runDir(report.id);
+      await mkdir(dir, { recursive: true });
+      const tmp = path.join(dir, `report.json.${process.pid}.${randomUUID()}.tmp`);
+      await writeFile(tmp, JSON.stringify(report, null, 2), 'utf8');
+      await rename(tmp, path.join(dir, 'report.json'));
+    };
+    const next = prev.then(run, run);
+    const tail = next.finally(() => {
+      if (this.saveQueue.get(report.id) === tail) this.saveQueue.delete(report.id);
+    });
+    this.saveQueue.set(report.id, tail);
+    return next;
   }
 
   async load(id: string): Promise<RunReport | null> {
@@ -71,10 +82,17 @@ export class RunStore {
   async reviews<T = Record<string, unknown>>(id: string): Promise<T[]> {
     try {
       const raw = await readFile(path.join(this.runDir(id), 'reviews.jsonl'), 'utf8');
-      return raw
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as T);
+      const out: T[] = [];
+      for (const line of raw.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        try {
+          out.push(JSON.parse(trimmed) as T);
+        } catch {
+          /* skip a single truncated/corrupt line without losing valid review history */
+        }
+      }
+      return out;
     } catch {
       return [];
     }

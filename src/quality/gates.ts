@@ -85,7 +85,16 @@ export function evaluateGates(ctx: GateContext, config: QualityConfig = DEFAULT_
     if (id === 'weighted-precision') {
       if (!b) return na('no-ground-truth', 'No known defect list for this application, so precision cannot be measured.');
       const p = b.precision.weighted;
-      if (p.value === null) return na('nothing-to-measure', 'The agent made no claim that could be judged against the known defects.');
+      if (p.value === null) {
+        if (b.precision.unweighted > 0) {
+          return {
+            ...gate,
+            result: 'inconclusive',
+            detail: `${b.precision.unweighted} judged claim${b.precision.unweighted === 1 ? '' : 's'} (${b.falsePositives} false positive${b.falsePositives === 1 ? '' : 's'}) lacked a recorded severity, so weighted precision could not be computed.`,
+          };
+        }
+        return na('nothing-to-measure', 'The agent made no claim that could be judged against the known defects.');
+      }
       return settle(p.value, p.value + EPS >= s.threshold, `Severity weight claimed correctly: ${p.earned} of ${p.possible}; ${b.falsePositives} false positive${b.falsePositives === 1 ? '' : 's'}.`, false);
     }
     if (id === 'critical-incorrect-passes') {

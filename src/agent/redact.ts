@@ -7,8 +7,11 @@ export const REDACTED = '[REDACTED]';
 
 const GENERIC_PATTERNS: RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]{8,}/g, // Anthropic keys
-  /gh[pousr]_[A-Za-z0-9]{20,}/g, // GitHub tokens
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}/gi,
+  /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, // GitHub tokens
+  /\bAKIA[0-9A-Z]{16}\b/g, // AWS access keys
+  /\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, // JWTs
+  /((?:Set-)?Cookie:\s*)[^\r\n]+/gi,
   /([?&](?:password|passwd|pwd|token|access_token|api_key|apikey|secret|session|sid)=)[^&#\s]+/gi,
 ];
 
@@ -19,8 +22,17 @@ export class Redactor {
 
   constructor(secrets: Array<string | undefined>, extraPatterns: RegExp[] = []) {
     this.patterns = [...GENERIC_PATTERNS, ...extraPatterns];
+    const expanded = new Set<string>();
+    for (const s of secrets) {
+      if (!s || s.length < 3) continue;
+      expanded.add(s);
+      const encoded = encodeURIComponent(s);
+      if (encoded !== s && encoded.length >= 3) expanded.add(encoded);
+      const b64 = Buffer.from(s, 'utf8').toString('base64');
+      if (b64.length >= 6) expanded.add(b64);
+    }
     // Longest first so overlapping secrets are fully masked.
-    this.secrets = secrets.filter((s): s is string => !!s && s.length >= 3).sort((a, b) => b.length - a.length);
+    this.secrets = [...expanded].sort((a, b) => b.length - a.length);
   }
 
   text(input: string): string {
