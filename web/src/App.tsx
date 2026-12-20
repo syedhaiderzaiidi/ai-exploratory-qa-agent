@@ -66,15 +66,23 @@ function NavIcon({ id }: { id: ViewId }) {
   }
 }
 
+function executionFromQuery(): string | null {
+  const key = new URLSearchParams(window.location.search).get('execution');
+  return key && /^(run|hybrid):[a-f0-9-]{36}$/.test(key) ? key : null;
+}
+
 export function App() {
   const [view, setView] = useState<ViewId>(viewFromHash());
   const [config, setConfig] = useState<ServerConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [runs, setRuns] = useState<RunListItem[]>([]);
-  const [runId, setRunId] = useState<string | null>(null);
+  const [runId, setRunId] = useState<string | null>(() => {
+    const q = executionFromQuery();
+    return q?.startsWith('run:') ? q.slice(4) : null;
+  });
   const [overview, setOverview] = useState<InsightsOverview | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(executionFromQuery);
   const { report, events } = useRun(runId);
 
   const refresh = useCallback(async () => {

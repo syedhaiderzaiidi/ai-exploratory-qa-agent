@@ -121,6 +121,23 @@ Platform notes and Windows troubleshooting are in [INSTALLATION.md](INSTALLATION
 
 ---
 
+## AI Assistant Integration (MCP Server & Skill)
+
+This repository ships a standards-compliant **Model Context Protocol (MCP) Server** (`scripts/mcp-server.ts`, supporting JSON-RPC 2.0 `stdio` and loopback-only `streamable-http` with zero extra runtime dependencies) plus an installable **[SKILL.md](SKILL.md)** and **[.mcp.json](.mcp.json)**:
+
+- **7 exposed MCP tools:** `explore_webapp`, `verify_hybrid`, `get_execution_summary`, `list_executions`, `export_report`, `generate_reproduction_script`, and `get_dashboard_url`.
+- **Same code-enforced safety:** Every MCP call enforces `AUTHORIZED_TARGETS`, redirect inspection, credential redaction, and the fail-closed `UsageLedger` (`LIVE_MODE_ENABLED=0` by default).
+- **Execution-scoped dashboard deep-links:** Runs return `http://127.0.0.1:4300/?execution=<run|hybrid>:<uuid>#overview` so any AI assistant can hand you a clickable link straight to that execution.
+
+```bash
+npm run mcp          # stdio transport (Antigravity, Gemini CLI, Claude Code, Cursor, VS Code)
+npm run mcp:http     # loopback Streamable HTTP on http://127.0.0.1:4350/mcp
+```
+
+Full copy-paste configs for **Google Antigravity, Gemini CLI, Claude Code / Desktop, OpenAI Codex CLI / ChatGPT, GitHub Copilot (VS Code), and Cursor / Windsurf**: [docs/AI_INTEGRATIONS.md](docs/AI_INTEGRATIONS.md).
+
+---
+
 ## Benchmark & Engineering Journey
 
 The agent was evaluated on **Ponto Coffee**, a 40-defect external benchmark application published by [Rodrigo Nobrega](https://github.com/rodrinobrega/agent-qa-experiment) with three prompt-only baselines. This repository does **not** include that application, its defect list, or its raw results.
@@ -147,7 +164,7 @@ Full tables, demo-store results (27 deterministic runs at 100% precision/recall;
 
 | Layer | Tool | Coverage |
 |---|---|---|
-| Unit | Vitest | 27 files · **379 tests** (oracles, invariants, money math, audits, policy, redaction, fail-closed budget ledger, quality engine, reports, architecture boundaries) |
+| Unit | Vitest | 28 files · **387 tests** (oracles, invariants, money math, audits, policy, redaction, fail-closed budget ledger, quality engine, reports, MCP server, architecture boundaries) |
 | API | Vitest | 4 files · **34 tests** (routes, Zod validation, `Host`/`Origin`/path-traversal guards, blocked live mode, PDF/HTML/MD/JSON/CSV exports) |
 | Integration | Vitest + Chromium | 8 files · **61 tests** (faulty & clean lab pages, independent verification, hybrid reconciliation, reinvestigation, guided regression) |
 | End-to-End | Playwright + `axe-core` | 3 specs · **37 tests** (full dashboard workflows, 0 serious/critical WCAG 2.0/2.1 AA violations across all views, 0px overflow at 375px phone and 820px tablet) |
@@ -171,7 +188,7 @@ This repository pairs with **Syed's API Quality & Perf Agent** (Python + Google 
 
 | Layer | Agent | Focus |
 |---|---|---|
-| **Frontend / Browser Exploratory QA** | **Syed's Exploratory QA Agent** *(this repo)* | Autonomous browser exploration, deterministic state/money/layout oracles, `axe-core` accessibility & keyboard audits, fresh-session replay, hybrid Playwright reconciliation, and risk-weighted trust gates. |
+| **Frontend / Browser Exploratory QA** | **Syed's Exploratory QA Agent** *(this repo)* | Autonomous browser exploration, deterministic state/money/layout oracles, `axe-core` accessibility & keyboard audits, fresh-session replay, hybrid Playwright reconciliation, risk-weighted trust gates, and Universal MCP Server + Skill. |
 | **Backend & API Quality / Performance** | **Syed's API Quality & Perf Agent** | OpenAPI discovery, OWASP API security, contract fuzzing (`Schemathesis`), load/spike/stress (`Grafana k6`), breaking-change & parity testing (`oasdiff`), OpenTelemetry span correlation, Zero-AI Playwright API regressions, and Universal MCP Server. |
 
 ---

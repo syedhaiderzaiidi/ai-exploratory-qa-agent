@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ai-exploratory-qa-agent": {
+      "command": "node",
+      "args": ["scripts/mcp-server.ts"],
+      "env": {
+        "LIVE_MODE_ENABLED": "0",
+        "AUTHORIZED_TARGETS": "http://127.0.0.1:4310,http://localhost:4310"
+      }
+    }
+  }
+}

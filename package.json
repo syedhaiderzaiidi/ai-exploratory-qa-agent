@@ -28,6 +28,8 @@
     "compare:modes": "node scripts/compare-modes.ts",
     "test:regression": "playwright test --config playwright.regression.config.ts",
     "scan:secrets": "node scripts/scan-secrets.ts",
+    "mcp": "node scripts/mcp-server.ts",
+    "mcp:http": "node scripts/mcp-server.ts --transport streamable-http --port 4350",
     "mcp:walkthrough": "node scripts/mcp-walkthrough.ts",
     "screenshots": "node scripts/capture-screenshots.ts",
     "live:check": "node scripts/live-check.ts",
